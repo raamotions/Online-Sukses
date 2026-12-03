@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Online &amp; Sukses</title>
+<meta name="description" content="Mesin pembuat SKU & IMP">
+<meta name="theme-color" content="#0b0d0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Online&Sukses">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/gear.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="boot" class="boot"><img src="icons/gear.svg" alt="" class="gear spin"></div>
+
+<!-- ===================== MASUK / DAFTAR ===================== -->
+<section id="view-auth" class="auth" hidden>
+  <div class="auth-card panel">
+    <img src="icons/gear.svg" alt="" class="gear hero spin-slow">
+    <h1 class="brand brand-lg">Online <span>&amp;</span> Sukses</h1>
+    <p class="tagline">Mesin pembuat SKU &amp; IMP</p>
+
+    <div class="seg" role="tablist" aria-label="Masuk atau daftar">
+      <button type="button" role="tab" id="tab-login" aria-selected="true" data-auth="login">Masuk</button>
+      <button type="button" role="tab" id="tab-signup" aria-selected="false" data-auth="signup">Daftar</button>
+    </div>
+
+    <form id="form-login" class="form" autocomplete="on" novalidate>
+      <label>Username
+        <input name="username" id="l-user" type="text" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="huruf kecil, tanpa spasi" required>
+      </label>
+      <label>Password
+        <span class="pw"><input name="password" id="l-pass" type="password" autocomplete="current-password" placeholder="••••••" required><button type="button" class="eye" data-eye="l-pass" aria-label="Tampilkan password">👁</button></span>
+      </label>
+      <p class="msg" id="msg-login" role="alert"></p>
+      <button class="btn primary" type="submit"><span class="t">Masuk</span></button>
+    </form>
+
+    <form id="form-signup" class="form" autocomplete="on" hidden novalidate>
+      <label>Nama
+        <input name="name" id="s-name" type="text" autocomplete="name" placeholder="Nama lengkap" required>
+      </label>
+      <label>Username <small>(huruf kecil)</small>
+        <input name="username" id="s-user" type="text" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="contoh: budi.admin" required>
+      </label>
+      <label>Password <small>(minimal 6 karakter)</small>
+        <span class="pw"><input name="password" id="s-pass" type="password" autocomplete="new-password" placeholder="••••••" required><button type="button" class="eye" data-eye="s-pass" aria-label="Tampilkan password">👁</button></span>
+      </label>
+      <p class="msg" id="msg-signup" role="alert"></p>
+      <button class="btn primary" type="submit"><span class="t">Buat Akun</span></button>
+    </form>
+
+    <div class="auth-foot">
+      <button type="button" class="link" id="btn-install-auth" hidden>⬇ Pasang di HP</button>
+      <button type="button" class="link" data-help="install">Cara pasang di HP</button>
+    </div>
+    <p class="modebadge" id="mode-auth"></p>
+  </div>
+</section>
+
+<!-- ===================== APLIKASI ===================== -->
+<section id="view-main" hidden>
+  <header class="topbar">
+    <div class="topbar-in">
+      <div class="logo"><img src="icons/gear.svg" alt="" class="gear" id="logo-gear"><span class="brand">Online <span>&amp;</span> Sukses</span></div>
+      <nav class="tabs" aria-label="Menu">
+        <button type="button" class="tab" data-tab="mesin" aria-selected="true">Mesin SKU &amp; IMP</button>
+        <button type="button" class="tab" data-tab="data" aria-selected="false">Daftar <b class="count" id="count-top">0</b></button>
+      </nav>
+      <div class="who">
+        <button type="button" class="chip" id="btn-install" hidden>⬇ Pasang</button>
+        <span class="user" id="user-name"></span>
+        <button type="button" class="chip" id="btn-logout">Keluar</button>
+      </div>
+    </div>
+    <div class="banner" id="banner-local" hidden>
+      <span><b>Mode lokal</b> — data hanya tersimpan di browser ini. Isi <code>firebase-config.js</code> agar login &amp; data dibagi ke semua admin (lihat README).</span>
+      <button type="button" class="x" id="banner-close" aria-label="Tutup">✕</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ---------- MESIN ---------- -->
+    <section id="pane-mesin" class="pane">
+      <div class="panel machine">
+        <div class="panel-head">
+          <div>
+            <h2>Mesin SKU &amp; IMP</h2>
+            <p>Ketik nama produk — SKU &amp; IMP dibuat otomatis. Semua kolom bisa kamu ubah.</p>
+          </div>
+        </div>
+
+        <label class="big" for="pname">Nama Produk</label>
+        <input id="pname" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="contoh: Kabel Busi Splitfire G3712 Orange">
+
+        <div class="row2">
+          <div class="colors">
+            <span class="lbl">Buat varian warna <small>(opsional — satu kartu per warna)</small></span>
+            <div id="chips" class="chips"></div>
+          </div>
+          <label class="disc">Potongan HPP
+            <span class="num"><input id="disc" type="number" min="0" max="99" step="0.5" value="8" inputmode="decimal"><i>%</i></span>
+          </label>
+        </div>
+      </div>
+
+      <div id="results" class="results" aria-live="polite"></div>
+
+      <div id="empty-machine" class="empty-machine">
+        <div class="ghost-gear"><img src="icons/gear.svg" alt="" class="gear"></div>
+        <p>Mesin siap. Ketik nama produk di atas untuk membuat SKU &amp; IMP.</p>
+      </div>
+
+      <div class="actions" id="actions" hidden>
+        <button type="button" class="btn ghost" id="btn-reset">Reset</button>
+        <button type="button" class="btn primary" id="btn-save"><span class="t">Simpan ke Daftar</span></button>
+      </div>
+    </section>
+
+    <!-- ---------- DATA ---------- -->
+    <section id="pane-data" class="pane" hidden>
+      <div class="panel list-head">
+        <div class="search">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="q" type="search" placeholder="Cari nama, SKU, atau IMP…" autocomplete="off">
+        </div>
+        <div class="export">
+          <span class="exp-label" id="exp-label">Unduh 0 data</span>
+          <button type="button" class="btn small primary" id="btn-export">⬇ Unduh</button>
+        </div>
+      </div>
+
+      <div id="list" class="table-wrap"></div>
+      <div class="more" id="more" hidden><button type="button" class="btn ghost" id="btn-more">Tampilkan lebih banyak</button></div>
+
+      <div id="empty-data" class="empty" hidden>
+        <img src="icons/gear.svg" alt="" class="gear">
+        <h3>Belum ada data</h3>
+        <p>Simpan produk dari menu Mesin, atau muat data awal dari Excel kamu (sheet 6).</p>
+        <button type="button" class="btn primary" id="btn-seed"><span class="t">Muat data awal (<span id="seed-n">0</span> produk)</span></button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="Menu bawah">
+    <button type="button" class="tab" data-tab="mesin" aria-selected="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8l1.300 2.200a7 7 0 012.100.9l2.500-.6 1.800 3.100-1.800 1.900a7 7 0 010 2.400l1.800 1.900-1.800 3.100-2.500-.6a7 7 0 01-2.100.9L12 21.200l-1.300-2.200a7 7 0 01-2.100-.9l-2.500.6-1.800-3.100 1.800-1.900a7 7 0 010-2.400L4.300 8.400l1.800-3.100 2.500.6a7 7 0 012.100-.9z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Mesin</span></button>
+    <button type="button" class="tab" data-tab="data" aria-selected="false"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg><span>Daftar <b class="count" id="count-bot">0</b></span></button>
+  </nav>
+</section>
+
+<!-- ===================== DIALOG ===================== -->
+<dialog id="dlg-edit" class="dlg">
+  <form method="dialog" id="form-edit" class="panel dlg-in">
+    <h3>Ubah produk</h3>
+    <div class="photo-edit">
+      <div class="ph big" id="edit-ph"></div>
+      <div class="photo-btns">
+        <button type="button" class="btn small" id="btn-edit-photo">Ganti foto</button>
+        <button type="button" class="btn small ghost" id="btn-edit-photo-del">Hapus foto</button>
+        <input type="file" id="edit-file" accept="image/*" hidden>
+      </div>
+    </div>
+    <label>Nama Produk<input name="name" required></label>
+    <div class="grid2">
+      <label>IMP<span class="pre"><i>IMP/</i><input name="imp" inputmode="numeric" required></span></label>
+      <label>SKU<input name="sku" class="mono" autocapitalize="characters" required></label>
+    </div>
+    <div class="grid3">
+      <label>HPP (Rp)<input name="hpp" inputmode="numeric" placeholder="kosong = belum ada"></label>
+      <label>Potongan HPP<span class="num"><input name="disc" type="number" min="0" max="99" step="0.5" inputmode="decimal"><i>%</i></span></label>
+    </div>
+    <div class="grid2">
+      <label>Warna<select name="color" id="edit-color"></select></label>
+      <label>Varian<select name="variant" id="edit-variant"></select></label>
+    </div>
+    <p class="msg" id="msg-edit" role="alert"></p>
+    <p class="meta" id="edit-meta"></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn danger" id="btn-del">Hapus</button>
+      <span class="sp"></span>
+      <button type="button" class="btn ghost" id="btn-edit-cancel">Batal</button>
+      <button type="submit" class="btn primary"><span class="t">Simpan</span></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-export" class="dlg">
+  <form method="dialog" id="form-export" class="panel dlg-in">
+    <h3>Unduh daftar</h3>
+    <fieldset class="opts">
+      <legend>Format file</legend>
+      <label class="opt"><input type="radio" name="fmt" value="xlsx" checked><span><b>Excel</b><small>.xlsx — bisa diolah &amp; dihitung</small></span></label>
+      <label class="opt"><input type="radio" name="fmt" value="pdf"><span><b>PDF</b><small>siap cetak / kirim</small></span></label>
+    </fieldset>
+    <fieldset class="opts">
+      <legend>Yang diunduh</legend>
+      <label class="opt"><input type="radio" name="basis" value="both" checked><span><b>IMP &amp; SKU</b><small>kolom IMP dan SKU dua-duanya</small></span></label>
+      <label class="opt"><input type="radio" name="basis" value="imp"><span><b>IMP saja</b><small>tanpa kolom SKU</small></span></label>
+      <label class="opt"><input type="radio" name="basis" value="sku"><span><b>SKU saja</b><small>tanpa kolom IMP</small></span></label>
+    </fieldset>
+    <p class="meta" id="exp-info"></p>
+    <div class="dlg-actions">
+      <span class="sp"></span>
+      <button type="button" class="btn ghost" id="btn-exp-cancel">Batal</button>
+      <button type="submit" class="btn primary" id="btn-exp-go"><span class="t">Unduh</span></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-opt" class="dlg">
+  <form method="dialog" id="form-opt" class="panel dlg-in">
+    <h3>Warna / varian baru</h3>
+    <div class="seg" role="tablist">
+      <button type="button" data-opt="color" aria-selected="true">Warna</button>
+      <button type="button" data-opt="variant" aria-selected="false">Varian</button>
+    </div>
+    <p class="meta" id="opt-help"></p>
+    <label>Nama <input name="name" id="opt-name" autocomplete="off" placeholder="contoh: Brown" required></label>
+    <div class="grid2">
+      <label>Kode (2 angka)<input name="code" id="opt-code" inputmode="numeric" maxlength="2" class="mono" placeholder="13" required></label>
+      <label id="opt-hex-wrap">Warna tampilan<input type="color" name="hex" id="opt-hex" value="#8b5a2b" class="colorpick"></label>
+    </div>
+    <p class="msg" id="msg-opt" role="alert"></p>
+    <div id="opt-list" class="optlist"></div>
+    <div class="dlg-actions">
+      <span class="sp"></span>
+      <button type="button" class="btn ghost" id="btn-opt-cancel">Tutup</button>
+      <button type="submit" class="btn primary"><span class="t">Simpan</span></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-help" class="dlg">
+  <div class="panel dlg-in">
+    <h3>Pasang di HP</h3>
+    <p><b>Android (Chrome):</b> buka menu ⋮ → <i>Instal aplikasi</i> / <i>Tambahkan ke layar utama</i>.</p>
+    <p><b>iPhone (Safari):</b> ketuk tombol Bagikan <span class="kbd">⬆︎</span> → <i>Tambah ke Layar Utama</i>.</p>
+    <p class="meta">Aplikasi harus dibuka lewat alamat <b>https://</b> (mis. GitHub Pages) agar bisa dipasang.</p>
+    <div class="dlg-actions"><span class="sp"></span><button type="button" class="btn primary" data-close>Mengerti</button></div>
+  </div>
+</dialog>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="firebase-config.js"></script>
+<script src="seed-data.js"></script>
+<script src="engine.js"></script>
+<script src="store.js"></script>
+<script src="exporter.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

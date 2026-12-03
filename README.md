@@ -1,0 +1,39 @@
+# Online & Sukses — mesin pembuat SKU & IMP
+
+File: `index.html`, `style.css`, `script.js`, `engine.js` (aturan SKU/IMP), `store.js` (login & data), `exporter.js` (Excel/PDF),
+`seed-data.js` (542 produk dari Excel sheet 6), `firebase-config.js`, `manifest.webmanifest`, `sw.js`, folder `icons/`.
+
+## Aturan yang dipelajari dari Excel (sheet 6 + sheet 7)
+- **IMP** = `IMP/<nomor urut>`. Nomor baru otomatis = nomor tertinggi di daftar + 1.
+- **SKU** = `<AWALAN>-1<BB>0<CC>`, contoh `KBLBUSI-100001`.
+  - `CC` kode warna: 01 Black, 02 Blue, 03 Red, 04 Gray, 05 White, 06 Silver, 07 Green, 08 Yellow, 09 Gold, 10 Pink, 11 Ice Blue, 12 Orange, 14 Purple, 15 Stabilo, 16 Titanium.
+  - `BB` varian dasar (00 biasa; 01/06 untuk shock dua warna) — ubah langsung di kolom SKU bila perlu.
+  - Awalan: kalau produk (nama tanpa warna) sudah ada di daftar, awalannya dipakai lagi; kalau baru, dibuat otomatis dan bisa diubah.
+- HPP -8% = HPP x 92% (persen bisa diubah di mesin).
+
+## Mode
+- **Lokal** (bawaan, `firebase-config.js` kosong): untuk coba-coba; data hanya di browser itu.
+- **Firebase** (agar semua admin melihat data yang sama):
+  1. console.firebase.google.com → buat project → tambah **Web app** → salin `firebaseConfig` ke `firebase-config.js`.
+  2. Build → **Authentication** → Sign-in method → aktifkan **Email/Password** (username diubah jadi `username@onlinesukses.app`).
+  3. Build → **Firestore Database** → buat database → tab **Rules**: tempel aturan di `PANDUAN-FIREBASE.md` (langkah 5), lalu Publish.
+  4. Authentication → Settings → Authorized domains: tambahkan domain hosting (mis. `namakamu.github.io`).
+  5. Upload semua file ke GitHub Pages (harus https). Login pertama → menu Daftar → **Muat data awal**.
+
+Catatan: semua yang sudah login bisa melihat, mengubah, dan menghapus semua produk (cocok untuk tim terpercaya).
+
+## Pasang di HP
+Android Chrome: tombol **Pasang** / menu ⋮ → Instal aplikasi. iPhone Safari: Bagikan → Tambah ke Layar Utama.
+
+## Revisi 2
+- **Foto** (opsional) di tiap kartu Mesin; bawaannya kotak abu-abu berlogo gear. Foto dikecilkan otomatis (maks. 480 px) sebelum disimpan. Foto tidak ikut ke Excel/PDF.
+- **Ubah** produk di menu Daftar: foto, nama, IMP, SKU, HPP, **potongan HPP (%)**, dan **warna**. Mengganti warna otomatis mengganti kode warna di SKU (masih bisa diedit).
+- **Unduh**: pilih format (Excel / PDF) dan dasar (IMP / SKU). Dasar IMP = hanya produk ber-IMP, urut IMP; dasar SKU = hanya produk ber-SKU, urut SKU. Kolom lain tetap ikut.
+- Kolom tabel (layar, Excel, PDF): No | IMP | SKU | Nama Produk | HPP | Persenan HPP | HPP - Persenan. Di Excel kolom terakhir berupa rumus.
+- Jika sebelumnya sudah memasang aplikasi di HP, tutup lalu buka lagi sekali supaya versi baru termuat.
+
+## Revisi 3
+- Unduh: pilih **IMP & SKU**, **IMP saja**, atau **SKU saja**. Nama file: `ONLINE-SUKSES-IMP&SKU-DDMMYYYY`, `ONLINE-SUKSES-IMP-DDMMYYYY`, `ONLINE-SUKSES-SKU-DDMMYYYY`.
+- Tombol **＋ Warna / varian baru** di menu Mesin: tambah nama + kode 2 angka (dan warna tampilan). Warna/varian baru dipakai semua pengguna. Tiap kartu produk kini punya pilihan Varian; di dialog Ubah juga.
+- Tombol ubah di tabel tidak lagi terpotong (kolom ubah menempel di kanan).
+- Panduan sambung Firebase: `PANDUAN-FIREBASE.md`.
