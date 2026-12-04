@@ -13,12 +13,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/gear.svg">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div class="fire-glow" aria-hidden="true"></div>
 <canvas id="fire" aria-hidden="true"></canvas>
-<div id="boot" class="boot" role="status" aria-live="polite"><div class="loadbox"><img src="icons/gear.svg" alt="" class="lgear"><p class="ltext">Loading...</p></div></div>
+<div id="boot" class="boot" role="status" aria-live="polite"><div class="loadbox"><img src="icons/gear.svg" alt="" class="lgear"><p class="ltext" aria-label="Loading">Loading<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></p></div></div>
 
 <!-- ===================== MASUK / DAFTAR ===================== -->
 <section id="view-auth" class="auth" hidden>
@@ -268,16 +268,16 @@
   </div>
 </dialog>
 
-<dialog id="loader" class="loader" aria-label="Loading"><div class="loadbox"><img src="icons/gear.svg" alt="" class="lgear"><p class="ltext">Loading...</p></div></dialog>
+<dialog id="loader" class="loader" aria-label="Loading"><div class="loadbox"><img src="icons/gear.svg" alt="" class="lgear"><p class="ltext" aria-label="Loading">Loading<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></p></div></dialog>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 
-<script src="firebase-config.js"></script>
-<script src="seed-data.js"></script>
-<script src="engine.js"></script>
-<script src="fire.js"></script>
-<script src="store.js"></script>
-<script src="exporter.js"></script>
-<script src="script.js"></script>
+<script src="firebase-config.js?v=6"></script>
+<script src="seed-data.js?v=6"></script>
+<script src="engine.js?v=6"></script>
+<script src="fire.js?v=6"></script>
+<script src="store.js?v=6"></script>
+<script src="exporter.js?v=6"></script>
+<script src="script.js?v=6"></script>
 </body>
 </html>

@@ -47,3 +47,7 @@ Android Chrome: tombol **Pasang** / menu ⋮ → Instal aplikasi. iPhone Safari:
 ## Revisi 5
 - Menu atas dibuat ramping (satu baris, tab kecil); menu bawah di HP lebih tipis dengan penanda garis aluminium pada menu aktif.
 - Layar **Loading...**: gear aluminium berputar dengan latar transparan dan teks "Loading..." di bawahnya. Tampil saat membuka aplikasi dan saat proses yang agak lama (masuk/daftar, simpan, muat data awal, ubah).
+
+## Revisi 6
+- Loading: hanya gear berputar + tulisan "Loading" dengan tiga titik yang muncul bergantian; latar sedikit blur (±1,5 px) dan sangat tipis gelapnya.
+- Pembaruan lebih mudah: file aplikasi kini diambil dari server lebih dulu (cache hanya cadangan saat offline), dan link CSS/JS memakai `?v=6`. Jika tampilan lama masih muncul setelah menimpa file, tekan **Ctrl+Shift+R** (atau tutup tab lalu buka lagi).

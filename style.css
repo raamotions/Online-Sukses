@@ -205,7 +205,7 @@ td.act{white-space:nowrap;width:44px}
 
 /* ---------- dialog ---------- */
 .dlg{border:0;background:transparent;padding:16px;max-width:520px;width:100%;color:var(--tx);margin:auto}
-.dlg::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}
+.dlg::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(1.5px)}
 .dlg-in{padding:22px 20px;display:grid;gap:14px;background:linear-gradient(180deg,#1a1e22,#0d0f11)}
 .dlg h3{letter-spacing:.06em;text-transform:uppercase;font-size:1rem}
 .dlg p{font-size:.9rem;color:var(--tx2)}
@@ -394,6 +394,16 @@ dialog.loader{border:0;padding:24px 30px;background:transparent;color:inherit;ma
 dialog.loader::backdrop{background:transparent}
 @media (prefers-reduced-motion:reduce){.lgear{animation-duration:3s}.ltext{animation:none}}
 .loadbox{position:relative;padding:10px 26px}
-.loadbox::before{content:"";position:absolute;inset:-34px -40px;z-index:-1;pointer-events:none;
-  background:radial-gradient(closest-side,rgba(0,0,0,.62),rgba(0,0,0,.28) 62%,transparent)}
 .ltext{text-transform:none;letter-spacing:.18em;font-size:.9rem;font-weight:600;color:#e3e8ec}
+
+/* ---------- revisi 6: loading polos (gear + Loading...) dengan latar blur tipis ---------- */
+.boot{background:rgba(0,0,0,.05);-webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px)}
+dialog.loader{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;display:none;place-items:center;background:transparent}
+dialog.loader[open]{display:grid}
+dialog.loader::backdrop{background:rgba(0,0,0,.05);-webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px)}
+.ltext{animation:none;opacity:1;font-weight:600;letter-spacing:.16em;font-size:.9rem;color:#e6ebef;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+.dots i{font-style:normal;display:inline-block;opacity:0;animation:dot 1.5s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.25s}
+.dots i:nth-child(3){animation-delay:.5s}
+@keyframes dot{0%,12%{opacity:0;transform:translateY(2px)}30%,72%{opacity:1;transform:none}90%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.dots i{animation:none;opacity:1}}
