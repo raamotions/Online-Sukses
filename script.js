@@ -4,6 +4,8 @@
   const E = window.Engine;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const kindOf = it => it.kind === 'gabungan' ? 'gabungan' : 'satuan';
+  const KIND_NAME = { satuan: 'Produk Satuan', gabungan: 'Produk Gabungan' };
   const fmt = n => (n == null || n === '' || isNaN(n)) ? '' : Math.round(n).toLocaleString('id-ID');
   const digits = s => String(s == null ? '' : s).replace(/\D/g, '');
   const fmtDigits = s => { const d = digits(s); return d ? Number(d).toLocaleString('id-ID') : ''; };
@@ -47,7 +49,7 @@
 
   /* ---------- state ---------- */
   let store, user = null, items = [], options = [], registry = new Map(), unsub = null, unsubOpt = null, storeError = null;
-  const S = { name: '', colors: new Set(), cards: [], disc: 8, q: '', limit: 80, tab: 'mesin', editId: null, editPhoto: null, expRows: [] };
+  const S = { name: '', colors: new Set(), cards: [], disc: 8, q: '', limit: 80, tab: 'mesin', kind: 'satuan', listKind: 'satuan', editId: null, editPhoto: null, expRows: [] };
   let deferredInstall = null;
 
   /* ---------- toast ---------- */
@@ -125,7 +127,7 @@
     items = list; storeError = error || null;
     registry = E.buildRegistry(items);
     if (error) toast(error.message, 'bad');
-    $('#count-top').textContent = $('#count-bot').textContent = items.length.toLocaleString('id-ID');
+    ['satuan', 'gabungan'].forEach(k => { const n = items.filter(i => kindOf(i) === k).length.toLocaleString('id-ID'); $$(`[data-count=${k}]`).forEach(b => { b.textContent = n; }); });
     renderData();
     rebuildCards();
   }
@@ -142,7 +144,8 @@
   function setTab(t) {
     S.tab = t;
     $$('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
-    $('#pane-mesin').hidden = t !== 'mesin'; $('#pane-data').hidden = t !== 'data';
+    $('#pane-mesin').hidden = t !== 'mesin'; $('#pane-data').hidden = t === 'mesin';
+    if (t !== 'mesin') { S.listKind = t; S.q = ''; S.limit = 80; $('#q').value = ''; renderData(); }
     window.scrollTo({ top: 0 });
   }
   $$('[data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -150,6 +153,15 @@
   /* =====================================================================
      MESIN SKU & IMP
      ===================================================================== */
+  function paintKind() {
+    $$('[data-kind]').forEach(b => b.setAttribute('aria-selected', b.dataset.kind === S.kind));
+    $('#kind-hint').textContent = S.kind === 'satuan'
+      ? 'Masuk ke menu Produk Satuan.' : 'Masuk ke menu Produk Gabungan (daftar terpisah).';
+    const t = $('#btn-save .t'); if (t) t.textContent = saveLabel();
+  }
+  const saveLabel = () => (S.cards.length > 1 ? `Simpan ${S.cards.length} Produk` : 'Simpan') + ' ke ' + KIND_NAME[S.kind];
+  $$('[data-kind]').forEach(b => b.addEventListener('click', () => { S.kind = b.dataset.kind; paintKind(); }));
+
   const chipsBox = $('#chips');
   function renderChips() {
     chipsBox.replaceChildren();
@@ -215,7 +227,7 @@
     const box = $('#results'); box.replaceChildren();
     $('#empty-machine').hidden = S.cards.length > 0;
     $('#actions').hidden = S.cards.length === 0;
-    $('#btn-save').querySelector('.t').textContent = S.cards.length > 1 ? `Simpan ${S.cards.length} Produk ke Daftar` : 'Simpan ke Daftar';
+    $('#btn-save').querySelector('.t').textContent = saveLabel();
 
     S.cards.forEach(c => {
       const sel = el('select', { 'aria-label': 'Kode warna', onchange: ev => { c.color = ev.target.value; c.colorDirty = true; c.detected = true; if (!c.skuDirty) { c.sku = E.buildSku(c.prefix, c.color, c.variant); c._sku.value = c.sku; } c._sw.style.background = colorHex(c.color); updateMeta(c); } },
@@ -293,14 +305,15 @@
       if (seen.has(imp)) return toast(`IMP/${imp} dobel di kartu. Ubah salah satunya.`, 'bad');
       seen.add(imp);
       if (items.some(i => E.impNumber(i.imp) === imp)) return toast(`IMP/${imp} sudah dipakai produk lain. Ubah nomornya.`, 'bad');
-      payload.push({ imp, name, sku, hpp: c.hpp, disc: S.disc, color: c.color, variant: c.variant, photo: c.photo || null });
+      payload.push({ imp, name, sku, hpp: c.hpp, disc: S.disc, color: c.color, variant: c.variant, kind: S.kind, photo: c.photo || null });
     }
     if (!payload.length) return;
     busy(btn, true); $('#logo-gear').classList.add('busy');
+    const kind = S.kind;
     try {
       const saved = await store.addItems(payload, user);
       const ch = saved.filter(s => s.impChanged);
-      toast(`${saved.length} produk tersimpan.`, 'ok', { label: 'Lihat daftar', fn: () => setTab('data') });
+      toast(`${saved.length} produk tersimpan ke ${KIND_NAME[kind]}.`, 'ok', { label: 'Lihat daftar', fn: () => setTab(kind) });
       if (ch.length) toast(`IMP/${ch[0].impChanged} sudah terpakai orang lain, otomatis diganti IMP/${ch[0].imp}.`, 'warn');
       resetMachine(true); $('#pname').focus();
     } catch (err) { toast(err.message || 'Gagal menyimpan.', 'bad'); }
@@ -310,10 +323,12 @@
   /* =====================================================================
      DAFTAR
      ===================================================================== */
+  const kindItems = () => items.filter(i => kindOf(i) === S.listKind);
   function filtered() {
     const toks = S.q.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!toks.length) return items;
-    return items.filter(i => {
+    const base = kindItems();
+    if (!toks.length) return base;
+    return base.filter(i => {
       const hay = (i.name + ' ' + (i.sku || '') + ' ' + (i.imp != null ? 'imp/' + i.imp : '')).toLowerCase();
       return toks.every(t => hay.includes(t));
     });
@@ -322,13 +337,18 @@
   function renderData() {
     const list = filtered();
     const wrap = $('#list');
-    $('#empty-data').hidden = items.length > 0 || !!storeError;
+    const base = kindItems();
+    const showSeed = items.length === 0 && S.listKind === 'satuan' && !storeError;
+    $('#list-title').textContent = KIND_NAME[S.listKind];
+    $('#empty-data').hidden = !showSeed;
+    $('#empty-kind').hidden = !(base.length === 0 && !showSeed && !storeError);
+    $('#empty-kind-t').textContent = `Belum ada ${KIND_NAME[S.listKind].toLowerCase()}`;
     $('#seed-n').textContent = (window.SEED_ITEMS || []).length;
-    $('#list').hidden = items.length === 0;
-    $('#exp-label').textContent = S.q ? `${list.length} hasil pencarian` : `${items.length} data`;
+    $('#list').hidden = base.length === 0;
+    $('#exp-label').textContent = S.q ? `${list.length} hasil pencarian` : `${base.length} produk`;
     $('#btn-export').disabled = list.length === 0;
     wrap.replaceChildren();
-    if (!items.length) { $('#more').hidden = true; return; }
+    if (!base.length) { $('#more').hidden = true; return; }
     if (!list.length) { wrap.append(el('div', { class: 'nores', text: 'Tidak ada produk yang cocok.' })); $('#more').hidden = true; return; }
 
     const show = list.slice(0, S.limit);
@@ -402,13 +422,14 @@
     e.preventDefault();
     const mode = fx.basis.value, fmtSel = fx.fmt.value, r = prepareExport(mode);
     if (!r.rows.length) return;
-    const meta = { user: user.name, cols: mode };
+    const meta = { user: user.name, cols: mode, kind: S.listKind };
     try {
       if (fmtSel === 'pdf') window.Exporter.exportPdf(r.rows, meta); else window.Exporter.exportExcel(r.rows, meta);
       dx.close(); toast(`${fmtSel === 'pdf' ? 'PDF' : 'Excel'} dibuat: ${r.rows.length} produk (${MODE_TXT[mode]}).`, 'ok');
     } catch (err) { toast('Gagal membuat file: ' + err.message, 'bad'); }
   });
 
+  $('#btn-to-mesin').addEventListener('click', () => { S.kind = S.listKind; paintKind(); setTab('mesin'); });
   $('#btn-seed').addEventListener('click', async e => {
     const btn = e.currentTarget; busy(btn, true);
     try { await store.importSeed(window.SEED_ITEMS, user); toast('Data awal dimuat.', 'ok'); }
@@ -431,6 +452,7 @@
   function openEdit(id) {
     const it = items.find(x => x.id === id); if (!it) return;
     S.editId = id; S.editPhoto = it.photo || null; paintEditPhoto();
+    fe.kind.value = kindOf(it);
     fe.name.value = it.name; fe.imp.value = it.imp == null ? '' : it.imp; fe.hpp.value = it.hpp == null ? '' : fmt(it.hpp); fe.sku.value = it.sku || '';
     fe.disc.value = it.disc == null ? 8 : it.disc;
     const ps = E.parseSku(it.sku); fillEditSelects(E.guessColor(it), (ps && ps.base) || it.variant || '00');
@@ -460,7 +482,7 @@
     if (!name || !imp || !sku) { msg.textContent = 'Nama, IMP, dan SKU wajib diisi.'; return; }
     busy(btn, true);
     try {
-      await store.updateItem(S.editId, { name, imp, sku, hpp: parseHpp(fe.hpp.value), disc, color: editColor.value, variant: editVariant.value, photo: S.editPhoto || null }, user);
+      await store.updateItem(S.editId, { name, imp, sku, hpp: parseHpp(fe.hpp.value), disc, color: editColor.value, variant: editVariant.value, kind: fe.kind.value, photo: S.editPhoto || null }, user);
       dlg.close(); toast('Perubahan disimpan.', 'ok');
     } catch (err) { msg.textContent = err.message; }
     busy(btn, false);
@@ -541,6 +563,11 @@
   };
   $('#btn-install').addEventListener('click', doInstall); $('#btn-install-auth').addEventListener('click', doInstall);
   window.addEventListener('appinstalled', () => { $('#btn-install').hidden = true; $('#btn-install-auth').hidden = true; });
+
+  const fireBtn = $('#btn-fire');
+  const paintFire = () => { fireBtn.setAttribute('aria-pressed', window.Fire ? window.Fire.enabled : false); fireBtn.classList.toggle('off', !(window.Fire && window.Fire.enabled)); };
+  fireBtn.addEventListener('click', () => { if (window.Fire) { window.Fire.setEnabled(!window.Fire.enabled); paintFire(); } });
+  paintFire(); paintKind();
 
   $('#banner-close').addEventListener('click', () => { $('#banner-local').hidden = true; try { sessionStorage.setItem('os_banner', '1'); } catch (e) { /* abaikan */ } });
 

@@ -1,6 +1,6 @@
 /* Service worker Online & Sukses: app shell offline + cache SDK Firebase */
-const CACHE = 'os-v3';
-const SHELL = ['./', 'index.html', 'style.css', 'script.js', 'engine.js', 'store.js', 'exporter.js',
+const CACHE = 'os-v4';
+const SHELL = ['./', 'index.html', 'style.css', 'script.js', 'engine.js', 'fire.js', 'store.js', 'exporter.js',
   'seed-data.js', 'firebase-config.js', 'manifest.webmanifest', 'icons/gear.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

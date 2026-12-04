@@ -22,7 +22,8 @@
   const modeText = m => ({ imp: 'IMP saja', sku: 'SKU saja', both: 'IMP & SKU' }[modeOf(m)]);
   const colKeys = m => ['no'].concat(modeOf(m) !== 'sku' ? ['imp'] : [], modeOf(m) !== 'imp' ? ['sku'] : [], ['name', 'hpp', 'disc', 'net']);
   const HDR = { no: 'No', imp: 'IMP', sku: 'SKU', name: 'Nama Produk', hpp: 'HPP', disc: 'Persenan HPP', net: 'HPP - Persenan' };
-  const fileName = (m, ext) => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `ONLINE-SUKSES-${modeName(m)}-${p(d.getDate())}${p(d.getMonth() + 1)}${d.getFullYear()}.${ext}`; };
+  const kindText = m => m && m.kind === 'gabungan' ? 'Produk Gabungan' : 'Produk Satuan';
+  const fileName = (m, ext) => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `ONLINE-SUKSES-${m && m.kind === 'gabungan' ? 'GABUNGAN-' : ''}${modeName(m)}-${p(d.getDate())}${p(d.getMonth() + 1)}${d.getFullYear()}.${ext}`; };
 
   function download(bytes, name, type) {
     const blob = new Blob([bytes], { type });
@@ -66,7 +67,7 @@
     };
     let rows = '';
     rows += `<row r="1" ht="24" customHeight="1">${cell(1, 0, 'ONLINE & SUKSES  —  Daftar SKU & IMP', 4)}</row>`;
-    rows += `<row r="2">${cell(2, 0, `Diekspor ${stamp()} oleh ${meta.user || '-'}  ·  ${items.length} produk  ·  ${modeText(meta)}`, 5)}</row>`;
+    rows += `<row r="2">${cell(2, 0, `Diekspor ${stamp()} oleh ${meta.user || '-'}  ·  ${items.length} produk  ·  ${kindText(meta)}  ·  ${modeText(meta)}`, 5)}</row>`;
     rows += `<row r="4" ht="22" customHeight="1">${cols.map((h, i) => cell(4, i, h, 1)).join('')}</row>`;
     items.forEach((it, i) => {
       const r = 5 + i, zb = i % 2 === 1, TX = zb ? 6 : 2, NM = zb ? 7 : 3, PC = zb ? 11 : 10, n = net(it);
@@ -188,7 +189,7 @@
         c += `${hex('#c9d0d6')} rg ${g}f\n`;
         c += `${hex('#c9d0d6')} rg ${gx - 11} ${gy - 11} 22 22 re f\n${hex('#15181b')} rg ${gx - 4} ${gy - 4} 8 8 re f\n`;
         text('ONLINE & SUKSES', M + 52, PH - M - 22, 17, true, '#f2f4f6');
-        text(ascii('Daftar SKU & IMP  -  ' + modeText(meta)), M + 52, PH - M - 37, 9, false, '#aeb6bd');
+        text(ascii('Daftar SKU & IMP  -  ' + kindText(meta) + '  -  ' + modeText(meta)), M + 52, PH - M - 37, 9, false, '#aeb6bd');
         const info = ascii(`${items.length} produk  |  ${stamp()}  |  ${meta.user || ''}`);
         text(info, PW - M - 14 - tw(info, 8, false), PH - M - 27, 8, false, '#aeb6bd');
         top = firstTop;

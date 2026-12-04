@@ -37,3 +37,9 @@ Android Chrome: tombol **Pasang** / menu ⋮ → Instal aplikasi. iPhone Safari:
 - Tombol **＋ Warna / varian baru** di menu Mesin: tambah nama + kode 2 angka (dan warna tampilan). Warna/varian baru dipakai semua pengguna. Tiap kartu produk kini punya pilihan Varian; di dialog Ubah juga.
 - Tombol ubah di tabel tidak lagi terpotong (kolom ubah menempel di kanan).
 - Panduan sambung Firebase: `PANDUAN-FIREBASE.md`.
+
+## Revisi 4
+- Menu: **Mesin SKU & IMP | Produk Satuan | Produk Gabungan**. Di Mesin pilih jenis produk (Satuan / Gabungan) sebelum menyimpan; hasilnya masuk ke daftar yang sesuai. Data lama otomatis dianggap Produk Satuan. Nomor IMP berlanjut satu urutan untuk keduanya. Jenis produk bisa dipindah lewat tombol ubah.
+- Unduhan Produk Gabungan diberi nama `ONLINE-SUKSES-GABUNGAN-IMP&SKU-DDMMYYYY` (dan varian IMP / SKU).
+- Efek bara api tipis di sisi bawah latar (file `fire.js`). Tombol 🔥 di atas untuk mematikan/menyalakan; otomatis mati bila HP/PC memakai mode "kurangi animasi".
+- File baru: `fire.js` (wajib ikut di-upload).
