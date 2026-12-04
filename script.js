@@ -59,7 +59,19 @@
     $('#toasts').append(t);
     setTimeout(() => t.remove(), action ? 7000 : 4200);
   }
-  function busy(btn, on) { btn.classList.toggle('loading', on); btn.disabled = on; }
+  /* layar loading: gear berputar + "Loading..." (muncul bila proses > 0,2 detik) */
+  let loadN = 0, loadT = 0;
+  const loaderEl = $('#loader');
+  loaderEl.addEventListener('cancel', e => e.preventDefault());
+  function loading(on) {
+    if (on) {
+      if (++loadN === 1) loadT = setTimeout(() => { if (loadN > 0 && !loaderEl.open) loaderEl.showModal(); }, 200);
+    } else {
+      loadN = Math.max(0, loadN - 1);
+      if (loadN === 0) { clearTimeout(loadT); if (loaderEl.open) loaderEl.close(); }
+    }
+  }
+  function busy(btn, on) { btn.classList.toggle('loading', on); btn.disabled = on; loading(on); }
 
   /* =====================================================================
      AUTH

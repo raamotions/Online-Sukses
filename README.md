@@ -43,3 +43,7 @@ Android Chrome: tombol **Pasang** / menu ⋮ → Instal aplikasi. iPhone Safari:
 - Unduhan Produk Gabungan diberi nama `ONLINE-SUKSES-GABUNGAN-IMP&SKU-DDMMYYYY` (dan varian IMP / SKU).
 - Efek bara api tipis di sisi bawah latar (file `fire.js`). Tombol 🔥 di atas untuk mematikan/menyalakan; otomatis mati bila HP/PC memakai mode "kurangi animasi".
 - File baru: `fire.js` (wajib ikut di-upload).
+
+## Revisi 5
+- Menu atas dibuat ramping (satu baris, tab kecil); menu bawah di HP lebih tipis dengan penanda garis aluminium pada menu aktif.
+- Layar **Loading...**: gear aluminium berputar dengan latar transparan dan teks "Loading..." di bawahnya. Tampil saat membuka aplikasi dan saat proses yang agak lama (masuk/daftar, simpan, muat data awal, ubah).
