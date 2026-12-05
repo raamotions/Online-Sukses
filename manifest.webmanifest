@@ -1,16 +1,16 @@
 {
-  "name": "Online & Sukses",
-  "short_name": "Online&Sukses",
-  "description": "Mesin pembuat SKU & IMP",
-  "start_url": "./index.html",
+  "name": "Online - Eko",
+  "short_name": "Online Eko",
+  "description": "Alur Barang & Gudang",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#050607",
-  "theme_color": "#0b0d0f",
+  "background_color": "#d4eafa",
+  "theme_color": "#4a7bd0",
+  "lang": "id",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
