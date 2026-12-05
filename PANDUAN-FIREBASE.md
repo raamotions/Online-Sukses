@@ -27,14 +27,44 @@ Firestore → tab **Rules** → hapus isinya, tempel ini, lalu **Publish**:
 ```
 rules_version = '2';
 service cloud.firestore {
-  match /databases/{db}/documents {
-    match /users/{uid}   { allow read, write: if request.auth != null && request.auth.uid == uid; }
-    match /items/{id}    { allow read, write: if request.auth != null; }
-    match /options/{id}  { allow read, write: if request.auth != null; }
+  match /databases/{database}/documents {
+    function signed()  { return request.auth != null; }
+    function prof()    { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function hasProf() { return exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function isOwner() { return signed() && hasProf() && prof().role == 'owner' && prof().approved == true; }
+    function isAdm()   { return signed() && hasProf() && prof().approved == true; }
+
+    // profil: admin baru terdaftar "belum di-ACC"; Owner hanya bisa dibuat bila kode benar (lihat ownerClaims)
+    match /users/{uid} {
+      allow read:   if signed() && (request.auth.uid == uid || isOwner());
+      allow create: if signed() && request.auth.uid == uid && (
+          (request.resource.data.role in ['online','sukses'] && request.resource.data.approved == false)
+          || (request.resource.data.role == 'owner' && request.resource.data.approved == true
+              && exists(/databases/$(database)/documents/ownerClaims/$(uid))));
+      allow create, update, delete: if isOwner();
+      allow delete: if signed() && request.auth.uid == uid;
+    }
+    // KODE OWNER ada di sini (ganti '030201' bila ingin kode lain). Tidak bisa dibaca siapa pun.
+    match /ownerClaims/{uid} {
+      allow create: if signed() && request.auth.uid == uid && request.resource.data.key == '030201';
+    }
+    // petunjuk login (dipakai setelah Owner mengganti password seseorang)
+    match /logins/{name} {
+      allow get: if true;
+      allow write: if isOwner();
+    }
+    match /items/{id}   { allow read, write: if isAdm(); }
+    match /options/{id} { allow read, write: if isAdm(); }
   }
 }
 ```
-Artinya: hanya orang yang sudah login yang bisa membaca/mengubah produk, warna, dan varian.
+Artinya: hanya akun yang **sudah di-ACC Owner** yang bisa membaca/mengubah produk, warna, dan varian. Kode Owner (030201) diperiksa oleh aturan ini di server, jadi tidak tertulis di file aplikasi.
+
+**Penting setelah Revisi 7:**
+1. Publish aturan di atas dulu.
+2. Buka aplikasi → **Daftar** → isi data → ketuk **gembok 🔒** → masukkan kode Owner → **Buat Akun**. Inilah Owner pertama.
+3. Akun lama (sebelum revisi ini) belum punya role: masuk Ruang Kerja → pilih role → **ACC**.
+4. Ganti password orang lain dari aplikasi membuat akun masuk baru di belakang layar; akun lama yang tertinggal bisa dibersihkan di Firebase Console → Authentication (opsional). Akun yang dihapus Owner tetap bisa daftar ulang dengan username yang sama bila ia ingat password lamanya.
 
 ## 6. Izinkan domain
 **Authentication → Settings → Authorized domains → Add domain**: isi domain tempat aplikasi di-hosting, mis. `namakamu.github.io`.

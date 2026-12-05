@@ -48,7 +48,8 @@
   }
 
   /* ---------- state ---------- */
-  let store, user = null, items = [], options = [], registry = new Map(), unsub = null, unsubOpt = null, storeError = null;
+  const ROLE_NAME = { online: 'Online Adm', sukses: 'Sukses Adm', owner: 'Owner' };
+  let store, user = null, unsubUsers = null, userRows = [], items = [], options = [], registry = new Map(), unsub = null, unsubOpt = null, storeError = null;
   const S = { name: '', colors: new Set(), cards: [], disc: 8, q: '', limit: 80, tab: 'mesin', kind: 'satuan', listKind: 'satuan', editId: null, editPhoto: null, expRows: [] };
   let deferredInstall = null;
 
@@ -85,7 +86,7 @@
     const login = which === 'login';
     $('#form-login').hidden = !login; $('#form-signup').hidden = login;
     $('#tab-login').setAttribute('aria-selected', login); $('#tab-signup').setAttribute('aria-selected', !login);
-    $('#msg-login').textContent = ''; $('#msg-signup').textContent = '';
+    $('#msg-login').textContent = ''; $('#msg-login').classList.remove('ok'); $('#msg-signup').textContent = '';
   }
   $$('[data-auth]').forEach(b => b.addEventListener('click', () => switchAuth(b.dataset.auth)));
   $$('[data-eye]').forEach(b => b.addEventListener('click', () => {
@@ -98,7 +99,7 @@
     e.preventDefault();
     const msg = $('#msg-login'), btn = e.submitter || $('#form-login button[type=submit]');
     const u = $('#l-user').value.trim(), p = $('#l-pass').value;
-    msg.textContent = '';
+    msg.textContent = ''; msg.classList.remove('ok');
     if (!u || !p) { msg.textContent = 'Isi username dan password.'; return; }
     busy(btn, true);
     try { await store.signIn(u, p); } catch (err) { msg.textContent = err.message; }
@@ -112,25 +113,136 @@
     if (name.length < 2) { msg.textContent = 'Isi nama (minimal 2 huruf).'; return; }
     if (!/^[a-z0-9._]{3,20}$/.test(u)) { msg.textContent = 'Username 3–20 karakter: huruf kecil, angka, titik atau garis bawah.'; return; }
     if (p.length < 6) { msg.textContent = 'Password minimal 6 karakter.'; return; }
+    if (!S.role) { msg.textContent = 'Pilih role dulu: Online Adm, Sukses Adm, atau gembok untuk Owner.'; return; }
     busy(btn, true);
-    try { await store.signUp(name, u, p); toast('Akun dibuat. Selamat datang, ' + name + '!', 'ok'); }
-    catch (err) { msg.textContent = err.message; }
+    try {
+      const r = await store.signUp(name, u, p, S.role, S.ownerCode);
+      if (r && r.pending) {
+        switchAuth('login'); $('#l-user').value = u;
+        const m = $('#msg-login'); m.textContent = 'Akun dibuat. Tunggu Owner meng-ACC akunmu, lalu masuk.'; m.classList.add('ok');
+        toast('Akun dibuat — menunggu ACC Owner.', 'ok');
+      } else toast('Akun Owner dibuat. Selamat datang, ' + name + '!', 'ok');
+    }
+    catch (err) { msg.textContent = err.message; if (err.code === 'ownercode') setRole(null); }
     busy(btn, false);
   });
   $('#btn-logout').addEventListener('click', () => store.signOut());
 
+  /* ---------- pilih role (daftar) & gembok Owner ---------- */
+  S.role = null; S.ownerCode = '';
+  function setRole(r) {
+    S.role = r; if (r !== 'owner') S.ownerCode = '';
+    $$('[data-role]').forEach(b => b.setAttribute('aria-checked', b.dataset.role === r));
+    $('#role-hint').textContent = r === 'owner' ? 'Mendaftar sebagai Owner (kode akan diperiksa saat Buat Akun).'
+      : 'Akun Admin baru harus di-ACC Owner dulu sebelum bisa masuk.';
+    $('#btn-owner .lock').textContent = r === 'owner' ? '🔓' : '🔒';
+  }
+  const dlgOwner = $('#dlg-owner');
+  $$('[data-role]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.role !== 'owner') return setRole(b.dataset.role);
+    if (S.role === 'owner') return setRole(null);
+    $('#owner-code').value = ''; $('#msg-owner').textContent = ''; dlgOwner.showModal(); $('#owner-code').focus();
+  }));
+  $('#btn-owner-cancel').addEventListener('click', () => dlgOwner.close());
+  $('#form-owner').addEventListener('submit', async e => {
+    e.preventDefault();
+    const code = $('#owner-code').value.trim();
+    if (!code) { $('#msg-owner').textContent = 'Isi kode Owner.'; return; }
+    if (store.mode === 'local' && !(await store.checkOwnerCode(code))) { $('#msg-owner').textContent = 'Kode Owner salah.'; return; }
+    S.ownerCode = code; setRole('owner'); S.ownerCode = code; dlgOwner.close();
+  });
+
+  const isOwner = () => !!user && user.role === 'owner';
+  function paintRole() {
+    const o = isOwner();
+    $('#view-main').classList.toggle('is-owner', o);
+    $$('[data-owner]').forEach(b => { b.hidden = !o; });
+    const rb = $('#role-badge'); rb.hidden = !user; rb.textContent = user ? (ROLE_NAME[user.role] || 'Admin') : ''; rb.classList.toggle('owner', o);
+  }
+
   function onAuth(u) {
+    const same = user && u && user.username === u.username;
     user = u;
+    if (same) { paintRole(); if (!isOwner() && S.tab === 'ruang') setTab('mesin'); return; }
     if (unsub) { unsub(); unsub = null; }
     if (unsubOpt) { unsubOpt(); unsubOpt = null; }
-    if (!u) { items = []; $$('#view-auth input').forEach(i => { i.value = ''; i.type = i.type === 'text' && i.id.endsWith('pass') ? 'password' : i.type; }); switchAuth('login'); showView(true); return; }
+    if (unsubUsers) { unsubUsers(); unsubUsers = null; }
+    if (!u) {
+      items = []; userRows = []; S.tab = 'mesin'; setRole(null); paintRole();
+      $$('#view-auth input').forEach(i => { i.value = ''; i.type = i.type === 'text' && i.id.endsWith('pass') ? 'password' : i.type; }); switchAuth('login'); showView(true); return;
+    }
     $('#user-name').textContent = u.name;
+    paintRole();
     showView(false);
     resetMachine(true);
     unsubOpt = store.subscribeOptions(onOptions);
     unsub = store.subscribe(onItems);
+    if (isOwner()) unsubUsers = store.subscribeUsers(onUsers);
     setTab(S.tab);
   }
+
+  /* =====================================================================
+     RUANG KERJA (khusus Owner)
+     ===================================================================== */
+  function onUsers(list) {
+    userRows = list;
+    const pend = list.filter(x => !x.approved).length;
+    $$('[data-count=pending]').forEach(b => { b.textContent = pend; b.hidden = !pend; });
+    renderUsers();
+  }
+  async function act(btn, fn, okMsg) {
+    busy(btn, true);
+    try { await fn(); if (okMsg) toast(okMsg, 'ok'); } catch (e) { toast(e.message, 'bad'); }
+    busy(btn, false);
+  }
+  function renderUsers() {
+    const host = $('#ulist'); if (!host) return;
+    const pend = userRows.filter(x => !x.approved).length;
+    $('#ruang-sum').textContent = `${userRows.length} akun${pend ? ' · ' + pend + ' menunggu ACC' : ''}`;
+    host.replaceChildren(...userRows.map(r => {
+      const me = user && r.username === user.username;
+      const roleCtl = r.role === 'owner' || me
+        ? el('span', { class: 'rolebadge' + (r.role === 'owner' ? ' owner' : ''), text: ROLE_NAME[r.role] || 'Tanpa role' })
+        : el('select', { 'aria-label': 'Role ' + r.name, onchange: ev => act(ev.target, () => store.setRole(r, ev.target.value), 'Role diubah.') },
+            !r.role ? el('option', { value: '', text: 'Pilih role…', selected: true, disabled: true }) : null,
+            ['online', 'sukses'].map(k => el('option', { value: k, text: ROLE_NAME[k], selected: r.role === k })));
+      const btns = me ? [el('span', { class: 'meta', text: 'akun kamu' })] : [
+        r.approved
+          ? el('button', { type: 'button', class: 'btn small ghost', text: 'Cabut ACC', onclick: ev => act(ev.currentTarget, () => store.setApproved(r, false), 'ACC dicabut.') })
+          : el('button', { type: 'button', class: 'btn small primary', text: '✔ ACC', onclick: ev => { if (!r.role) return toast('Pilih role dulu sebelum ACC.', 'bad'); act(ev.currentTarget, () => store.setApproved(r, true), r.name + ' di-ACC.'); } }),
+        el('button', { type: 'button', class: 'btn small', text: 'Ubah password', onclick: () => openPw(r) }),
+        el('button', { type: 'button', class: 'btn small danger', text: 'Hapus', onclick: ev => { if (confirm(`Hapus akun ${r.name} (@${r.username})? Ia tidak bisa masuk lagi.`)) act(ev.currentTarget, () => store.deleteUser(r), 'Akun dihapus.'); } })
+      ];
+      return el('div', { class: 'urow' + (r.approved ? '' : ' pending') },
+        el('div', null, el('div', { class: 'uname' }, r.name, el('small', { text: '@' + r.username })),
+          el('span', { class: 'ustat ' + (r.approved ? 'on' : 'off'), text: r.approved ? 'Aktif' : 'Menunggu ACC' })),
+        el('div', { class: 'uact' }, roleCtl, btns));
+    }));
+    if (!userRows.length) host.append(el('p', { class: 'meta', text: 'Belum ada akun.' }));
+  }
+
+  const dlgPw = $('#dlg-pw'); let pwTarget = null;
+  function openPw(target) {
+    pwTarget = target || null;
+    $('#pw-title').textContent = target ? 'Ubah password ' + target.name : 'Ubah password saya';
+    $('#pw-help').textContent = target ? `Password baru untuk @${target.username}. Beritahu orangnya setelah disimpan.` : '';
+    $('#pw-old-wrap').hidden = !!target;
+    $('#pw-old').value = ''; $('#pw-new').value = ''; $('#msg-pw').textContent = '';
+    dlgPw.showModal();
+  }
+  $('#btn-mypw').addEventListener('click', () => openPw(null));
+  $('#btn-pw-cancel').addEventListener('click', () => dlgPw.close());
+  $('#form-pw').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.submitter || $('#form-pw button[type=submit]'), np = $('#pw-new').value, msg = $('#msg-pw');
+    if (np.length < 6) { msg.textContent = 'Password baru minimal 6 karakter.'; return; }
+    busy(btn, true);
+    try {
+      if (pwTarget) await store.resetPassword(pwTarget, np); else await store.changeOwnPassword($('#pw-old').value, np);
+      dlgPw.close(); toast('Password diubah.', 'ok');
+    } catch (err) { msg.textContent = err.message; }
+    busy(btn, false);
+  });
 
   /* =====================================================================
      DATA MASUK DARI STORE
@@ -154,10 +266,12 @@
      TAB
      ===================================================================== */
   function setTab(t) {
+    if (t === 'ruang' && !isOwner()) t = 'mesin';
     S.tab = t;
     $$('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
-    $('#pane-mesin').hidden = t !== 'mesin'; $('#pane-data').hidden = t === 'mesin';
-    if (t !== 'mesin') { S.listKind = t; S.q = ''; S.limit = 80; $('#q').value = ''; renderData(); }
+    const list = t === 'satuan' || t === 'gabungan';
+    $('#pane-mesin').hidden = t !== 'mesin'; $('#pane-data').hidden = !list; $('#pane-ruang').hidden = t !== 'ruang';
+    if (list) { S.listKind = t; S.q = ''; S.limit = 80; $('#q').value = ''; renderData(); }
     window.scrollTo({ top: 0 });
   }
   $$('[data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));

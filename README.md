@@ -51,3 +51,9 @@ Android Chrome: tombol **Pasang** / menu ⋮ → Instal aplikasi. iPhone Safari:
 ## Revisi 6
 - Loading: hanya gear berputar + tulisan "Loading" dengan tiga titik yang muncul bergantian; latar sedikit blur (±1,5 px) dan sangat tipis gelapnya.
 - Pembaruan lebih mudah: file aplikasi kini diambil dari server lebih dulu (cache hanya cadangan saat offline), dan link CSS/JS memakai `?v=6`. Jika tampilan lama masih muncul setelah menimpa file, tekan **Ctrl+Shift+R** (atau tutup tab lalu buka lagi).
+
+## Revisi 7 — Role, gembok Owner, Ruang Kerja
+- Daftar wajib memilih role: **Online Adm** atau **Sukses Adm**; tombol **🔒** untuk Owner (kode 030201).
+- Akun Admin baru **belum bisa masuk** sampai di-ACC Owner.
+- Owner punya menu **Ruang Kerja**: ACC / cabut ACC, atur role, ubah password, hapus akun, dan ubah password sendiri. Owner juga bisa semua yang dilakukan Admin.
+- Mode Firebase: pasang aturan baru di PANDUAN-FIREBASE.md (kode Owner diperiksa server). Mode lokal hanya untuk coba-coba — keamanannya cuma di sisi browser.
