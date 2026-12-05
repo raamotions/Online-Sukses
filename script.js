@@ -492,11 +492,11 @@
       const th = el('span', { class: 'ph sm' }); fillPh(th, it.photo);
       tbody.append(el('tr', { 'data-id': it.id },
         el('td', { class: 'no', text: i + 1 }),
-        el('td', { class: 'imp', text: E.impLabel(it.imp) || '—' }),
+        el('td', { class: 'imp' }, E.impLabel(it.imp) ? el('span', { class: 'impchip', text: E.impLabel(it.imp) }) : el('span', { class: 'dim', text: '—' })),
         el('td', { class: 'sku', title: 'Ketuk untuk menyalin', 'data-copy': it.sku || '' }, it.sku || el('span', { class: 'empty-sku', text: '— belum ada SKU' })),
-        el('td', { class: 'nm' }, el('div', { class: 'nmrow' }, th, el('span', { class: 'nmt', text: it.name }), newTag(it))),
+        el('td', { class: 'nm' }, el('div', { class: 'nmrow' }, th, el('span', { class: 'nmt' }, it.name, newTag(it)))),
         el('td', { class: 'r h', 'data-l': 'HPP', text: it.hpp == null ? '—' : fmt(it.hpp) }),
-        el('td', { class: 'r p', 'data-l': 'Persenan', text: +d.toFixed(1) + '%' }),
+        el('td', { class: 'r p', 'data-l': 'Persenan' }, el('span', { class: 'pct', text: +d.toFixed(1) + '%' })),
         el('td', { class: 'r n', 'data-l': 'HPP - Persenan', text: n == null ? '—' : fmt(n) }),
         el('td', { class: 'act' }, el('button', { type: 'button', class: 'ico', 'data-edit': it.id, 'aria-label': 'Ubah ' + it.name }, svgPencil()))));
     });
