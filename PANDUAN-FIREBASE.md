@@ -53,6 +53,17 @@ service cloud.firestore {
       allow get: if true;
       allow write: if isOwner();
     }
+    // ruang diskusi: pesan & isi berkas (foto/dokumen/suara) dipisah
+    match /chat/{id} {
+      allow read: if isAdm();
+      allow create: if isAdm() && request.resource.data.byUid == request.auth.uid;
+      allow delete: if isAdm() && (resource.data.byUid == request.auth.uid || isOwner());
+    }
+    match /chatfiles/{id} {
+      allow read: if isAdm();
+      allow create: if isAdm() && request.resource.data.by == request.auth.uid && request.resource.data.data.size() < 1000000;
+      allow delete: if isAdm() && (resource.data.by == request.auth.uid || isOwner());
+    }
     match /items/{id}   { allow read, write: if isAdm(); }
     match /options/{id} { allow read, write: if isAdm(); }
   }

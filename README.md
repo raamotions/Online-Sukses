@@ -57,3 +57,8 @@ Android Chrome: tombol **Pasang** / menu ⋮ → Instal aplikasi. iPhone Safari:
 - Akun Admin baru **belum bisa masuk** sampai di-ACC Owner.
 - Owner punya menu **Ruang Kerja**: ACC / cabut ACC, atur role, ubah password, hapus akun, dan ubah password sendiri. Owner juga bisa semua yang dilakukan Admin.
 - Mode Firebase: pasang aturan baru di PANDUAN-FIREBASE.md (kode Owner diperiksa server). Mode lokal hanya untuk coba-coba — keamanannya cuma di sisi browser.
+
+## Revisi 8 — Label New & Ruang Diskusi
+- Produk ditambahkan 1–7 hari lalu: label **New** emas (teks cokelat tua). >7–14 hari: **New** biru glossy (teks putih). Lewat 14 hari: label hilang.
+- Menu **Diskusi** untuk semua Online Adm, Sukses Adm & Owner: teks, foto, dokumen (maks 700 KB), pesan suara (maks 2 menit). Ada ikon merah jumlah pesan belum dibaca, suara notifikasi (tombol 🔔 untuk mute), dan angka di judul tab/ikon aplikasi.
+- Firebase: **tambahkan aturan `chat` dan `chatfiles`** dari PANDUAN-FIREBASE.md. Berkas disimpan di Firestore (bukan Storage, karena Storage butuh paket berbayar).

@@ -45,7 +45,10 @@
     const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
     const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
     let listeners = new Set(), optListeners = new Set(), userListeners = new Set(), authCb = null, lastUser = null;
-    K.options = 'os_options';
+    K.options = 'os_options'; K.chat = 'os_chat';
+    const chatL = new Set();
+    const readChat = () => read(K.chat, []).sort((a, b) => a.createdAt - b.createdAt);
+    const emitChat = () => { const l = readChat(); chatL.forEach(f => f(l)); };
 
     const emit = () => { const l = sortItems(read(K.items, [])); listeners.forEach(f => f(l)); };
     const curUser = () => { const ses = read(K.session, null); const u = ses && read(K.users, {})[ses.username]; return u && u.approved === true ? ses.username : null; };
@@ -54,7 +57,7 @@
     const usersEmit = () => { const l = usersList(); userListeners.forEach(f => f(l)); };
     const mustOwner = () => { const ses = read(K.session, null), u = ses && read(K.users, {})[ses.username]; if (!u || u.role !== 'owner' || u.approved !== true) throw err('perm', 'Hanya Owner yang boleh melakukan ini.'); return ses.username; };
     const emitOpt = () => { const l = read(K.options, []); optListeners.forEach(f => f(l)); };
-    window.addEventListener('storage', e => { if (e.key === K.items) emit(); if (e.key === K.options) emitOpt(); });
+    window.addEventListener('storage', e => { if (e.key === K.items) emit(); if (e.key === K.options) emitOpt(); if (e.key === K.chat) emitChat(); });
 
     return {
       mode: 'local',
@@ -117,6 +120,18 @@
         if ((await hashPw(oldPw, u.salt)) !== u.hash) throw err('bad', 'Password lama salah.');
         if (String(newPw).length < 6) throw err('weak', 'Password minimal 6 karakter.');
         const salt = rnd(); u.salt = salt; u.hash = await hashPw(newPw, salt); write(K.users, all);
+      },
+      /* ----- ruang diskusi (lokal) ----- */
+      subscribeChat(cb) { chatL.add(cb); cb(readChat()); return () => chatL.delete(cb); },
+      async sendChat(m, file) {
+        const id = rnd(), msg = { ...m, id, createdAt: now() };
+        if (file) { try { const f = read('os_chatfiles', {}); f[id] = file; write('os_chatfiles', f); } catch (e) { throw err('full', 'Penyimpanan perangkat penuh.'); } msg.hasFile = true; }
+        const l = readChat(); l.push(msg); write(K.chat, l.slice(-200)); emitChat();
+      },
+      async getChatFile(id) { const f = read('os_chatfiles', {})[id]; if (!f) throw err('missing', 'Berkas tidak ditemukan.'); return f; },
+      async deleteChat(m) {
+        write(K.chat, readChat().filter(x => x.id !== m.id));
+        const f = read('os_chatfiles', {}); delete f[m.id]; write('os_chatfiles', f); emitChat();
       },
       subscribe(cb) { listeners.add(cb); cb(sortItems(read(K.items, []))); return () => listeners.delete(cb); },
 
@@ -295,6 +310,26 @@
         try { await Au.reauthenticateWithCredential(cu, Au.EmailAuthProvider.credential(cu.email, oldPw)); }
         catch (e) { const f = fbErr(e); throw f.code === 'bad' ? err('bad', 'Password lama salah.') : f; }
         try { await Au.updatePassword(cu, newPw); } catch (e) { throw fbErr(e); }
+      },
+      /* ----- ruang diskusi ----- */
+      subscribeChat(cb) {
+        const q = Fs.query(Fs.collection(db, 'chat'), Fs.orderBy('createdAt', 'desc'), Fs.limit(100));
+        return Fs.onSnapshot(q, snap => cb(snap.docs.map(fromDoc).reverse()), e => console.error(e));
+      },
+      async sendChat(m, file) {
+        const uid = auth.currentUser && auth.currentUser.uid, ref = Fs.doc(Fs.collection(db, 'chat'));
+        try {
+          if (file) { await Fs.setDoc(Fs.doc(db, 'chatfiles', ref.id), { ...file, by: uid, createdAt: now() }); m = { ...m, hasFile: true }; }
+          await Fs.setDoc(ref, clean({ ...m, byUid: uid, createdAt: now() }));
+        } catch (e) { throw fbErr(e); }
+      },
+      async getChatFile(id) {
+        try { const d = await Fs.getDoc(Fs.doc(db, 'chatfiles', id)); if (!d.exists()) throw err('missing', 'Berkas tidak ditemukan.'); return d.data(); }
+        catch (e) { throw e.code === 'missing' ? e : fbErr(e); }
+      },
+      async deleteChat(m) {
+        try { await Fs.deleteDoc(Fs.doc(db, 'chat', m.id)); } catch (e) { throw fbErr(e); }
+        if (m.hasFile) { try { await Fs.deleteDoc(Fs.doc(db, 'chatfiles', m.id)); } catch (e) { /* abaikan */ } }
       },
       subscribe(cb) {
         return Fs.onSnapshot(itemsCol, snap => { live = sortItems(snap.docs.map(fromDoc)); cb(live); },
