@@ -687,3 +687,16 @@ html[data-theme]:not([data-theme=gear]) .fire-glow{animation:none}
   .tabbar .tab{position:relative;min-width:0;overflow:visible}
   .tabbar .tab .count{position:absolute;top:1px;left:calc(50% + 6px);font-size:.56rem;padding:0 5px;line-height:1.5;min-width:16px;text-align:center}
 }
+
+/* ---------- revisi 13: filter di bawah kolom cari ---------- */
+.filters{flex:1 0 100%;display:grid;gap:8px;padding-top:10px;border-top:1px dashed var(--line)}
+.fgroup{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.flbl{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--tx3);margin-right:4px;min-width:44px}
+.fchip{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--tx2);border-radius:99px;padding:5px 12px;font-size:.8rem;cursor:pointer;font-family:inherit;transition:background .15s,color .15s,border-color .15s}
+.fchip:hover{background:rgba(255,255,255,.1);color:var(--tx)}
+.fchip[aria-pressed=true]{background:var(--alu-flat);color:#0b0d0f;border-color:transparent;font-weight:700}
+.fchip.f-gold[aria-pressed=true]{background:linear-gradient(180deg,#ffe58a,#d29a12);color:#3a2208}
+.fchip.f-blue[aria-pressed=true]{background:linear-gradient(180deg,#4f83ff,#0a2480);color:#fff}
+.fchip.f-green[aria-pressed=true]{background:linear-gradient(180deg,#5be08a,#0b7a35);color:#fff}
+.fchip.reset{border-color:rgba(240,112,112,.4);color:var(--bad);background:rgba(240,112,112,.08);margin-left:auto}
+.fchip[hidden]{display:none}

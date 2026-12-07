@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/gear.svg">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <div class="fire-glow" aria-hidden="true"></div>
@@ -162,6 +162,25 @@
           <span class="exp-label" id="exp-label">Unduh 0 data</span>
           <button type="button" class="btn small" id="btn-nip">🔗 Cocokkan NIP</button>
           <button type="button" class="btn small primary" id="btn-export">⬇ Unduh</button>
+        </div>
+        <div class="filters" id="filters">
+          <div class="fgroup" role="group" aria-label="Cari berdasarkan">
+            <span class="flbl">Cari di</span>
+            <button type="button" class="fchip" data-scope="all" aria-pressed="true">Semua</button>
+            <button type="button" class="fchip" data-scope="name" aria-pressed="false">Nama</button>
+            <button type="button" class="fchip" data-scope="imp" aria-pressed="false">IMP</button>
+            <button type="button" class="fchip" data-scope="nip" aria-pressed="false">NIP</button>
+            <button type="button" class="fchip" data-scope="sku" aria-pressed="false">SKU</button>
+          </div>
+          <div class="fgroup" role="group" aria-label="Filter label dan kelengkapan">
+            <span class="flbl">Filter</span>
+            <button type="button" class="fchip f-gold" data-ftag="gold" aria-pressed="false">New Gold</button>
+            <button type="button" class="fchip f-blue" data-ftag="blue" aria-pressed="false">New Biru</button>
+            <button type="button" class="fchip f-green" data-ftag="nip" aria-pressed="false">New NIP</button>
+            <button type="button" class="fchip" data-fmiss="imp" aria-pressed="false">Belum ada IMP</button>
+            <button type="button" class="fchip" data-fmiss="nip" aria-pressed="false">Belum ada NIP</button>
+            <button type="button" class="fchip reset" id="btn-freset" hidden>✕ Reset filter</button>
+          </div>
         </div>
       </div>
 
@@ -425,15 +444,15 @@
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 
-<script src="firebase-config.js?v=13"></script>
-<script src="seed-data.js?v=13"></script>
-<script src="nip-data.js?v=13"></script>
-<script src="engine.js?v=13"></script>
-<script src="nip.js?v=13"></script>
-<script src="fire.js?v=13"></script>
-<script src="theme.js?v=13"></script>
-<script src="store.js?v=13"></script>
-<script src="exporter.js?v=13"></script>
-<script src="script.js?v=13"></script>
+<script src="firebase-config.js?v=14"></script>
+<script src="seed-data.js?v=14"></script>
+<script src="nip-data.js?v=14"></script>
+<script src="engine.js?v=14"></script>
+<script src="nip.js?v=14"></script>
+<script src="fire.js?v=14"></script>
+<script src="theme.js?v=14"></script>
+<script src="store.js?v=14"></script>
+<script src="exporter.js?v=14"></script>
+<script src="script.js?v=14"></script>
 </body>
 </html>

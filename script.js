@@ -281,7 +281,7 @@
     $('#pane-mesin').hidden = t !== 'mesin'; $('#pane-data').hidden = !list; $('#pane-ruang').hidden = t !== 'ruang'; $('#pane-chat').hidden = t !== 'chat'; $('#pane-riwayat').hidden = t !== 'riwayat';
     if (t === 'chat') { chatOpened(); }
     if (t === 'riwayat') { S.trashQ = ''; S.trashLimit = 100; $('#tq').value = ''; renderTrash(); }
-    if (list) { S.listKind = t; S.q = ''; S.limit = 80; $('#q').value = ''; renderData(); }
+    if (list) { S.listKind = t; S.scope = 'all'; S.tags.clear(); S.miss.clear(); S.q = ''; S.limit = 80; $('#q').value = ''; paintFilters(); renderData(); }
     window.scrollTo({ top: 0 });
   }
   $$('[data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -460,15 +460,43 @@
      DAFTAR
      ===================================================================== */
   const kindItems = () => items.filter(i => kindOf(i) === S.listKind);
+  /* filter di bawah kolom cari: cari di (semua/nama/IMP/NIP/SKU), label (gold/biru/NIP), dan yang belum punya IMP/NIP */
+  S.scope = 'all'; S.tags = new Set(); S.miss = new Set();
+  const filterOn = () => S.scope !== 'all' || S.tags.size > 0 || S.miss.size > 0;
+  /* urutan label dari atas: New gold, New biru, New NIP (hijau), lalu yang tanpa label */
+  const rankOf = it => newTier(it) === 'gold' ? 0 : newTier(it) === 'blue' ? 1 : nipNew(it) ? 2 : 3;
+  function hayOf(i) {
+    const nn = Nip.nipNumber(i.nip), nl = Nip.nipLabel(i.nip);
+    switch (S.scope) {
+      case 'name': return i.name || '';
+      case 'imp': return i.imp != null ? 'imp/' + i.imp : '';
+      case 'nip': return nn == null ? '' : nl + ' nip/' + nn;
+      case 'sku': return i.sku || '';
+      default: return (i.name + ' ' + (i.sku || '') + ' ' + (i.imp != null ? 'imp/' + i.imp : '') + ' ' + nl);
+    }
+  }
   function filtered() {
     const toks = S.q.toLowerCase().split(/\s+/).filter(Boolean);
-    const base = kindItems();
-    if (!toks.length) return base;
-    return base.filter(i => {
-      const hay = (i.name + ' ' + (i.sku || '') + ' ' + (i.imp != null ? 'imp/' + i.imp : '') + ' ' + Nip.nipLabel(i.nip)).toLowerCase();
-      return toks.every(t => hay.includes(t));
-    });
+    let base = kindItems();
+    if (S.tags.size) base = base.filter(i => (S.tags.has('gold') && newTier(i) === 'gold') || (S.tags.has('blue') && newTier(i) === 'blue') || (S.tags.has('nip') && nipNew(i)));
+    if (S.miss.has('imp')) base = base.filter(i => E.impNumber(i.imp) == null);
+    if (S.miss.has('nip')) base = base.filter(i => Nip.nipNumber(i.nip) == null);
+    if (toks.length) base = base.filter(i => { const hay = hayOf(i).toLowerCase(); return toks.every(t => hay.includes(t)); });
+    return base.map((it, k) => [it, k]).sort((a, b) => (rankOf(a[0]) - rankOf(b[0])) || (a[1] - b[1])).map(x => x[0]);
   }
+  const SCOPE_HINT = { all: 'Cari nama, SKU, IMP, atau NIP…', name: 'Cari nama produk…', imp: 'Cari nomor IMP…', nip: 'Cari nomor NIP…', sku: 'Cari SKU…' };
+  function paintFilters() {
+    $$('[data-scope]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === S.scope));
+    $$('[data-ftag]').forEach(b => b.setAttribute('aria-pressed', S.tags.has(b.dataset.ftag)));
+    $$('[data-fmiss]').forEach(b => b.setAttribute('aria-pressed', S.miss.has(b.dataset.fmiss)));
+    $('#q').placeholder = SCOPE_HINT[S.scope];
+    $('#btn-freset').hidden = !(filterOn() || S.q);
+  }
+  function resetFilters() { S.scope = 'all'; S.tags.clear(); S.miss.clear(); S.q = ''; S.limit = 80; $('#q').value = ''; paintFilters(); renderData(); }
+  $$('[data-scope]').forEach(b => b.addEventListener('click', () => { S.scope = b.dataset.scope; S.limit = 80; paintFilters(); renderData(); }));
+  const toggler = (attr, set, key) => $$(`[${attr}]`).forEach(b => b.addEventListener('click', () => { const k = b.dataset[key]; if (set.has(k)) set.delete(k); else set.add(k); S.limit = 80; paintFilters(); renderData(); }));
+  toggler('data-ftag', S.tags, 'ftag'); toggler('data-fmiss', S.miss, 'fmiss');
+  $('#btn-freset').addEventListener('click', resetFilters);
 
   function renderData() {
     const list = filtered();
@@ -481,7 +509,7 @@
     $('#empty-kind-t').textContent = `Belum ada ${KIND_NAME[S.listKind].toLowerCase()}`;
     $('#seed-n').textContent = (window.SEED_ITEMS || []).length;
     $('#list').hidden = base.length === 0;
-    $('#exp-label').textContent = S.q ? `${list.length} hasil pencarian` : `${base.length} produk`;
+    $('#exp-label').textContent = (S.q || filterOn()) ? `${list.length} hasil pencarian` : `${base.length} produk`;
     $('#btn-export').disabled = list.length === 0;
     wrap.replaceChildren();
     if (!base.length) { $('#more').hidden = true; return; }
@@ -512,22 +540,24 @@
   }
 
   /* label "New": 1–7 hari = emas, >7–14 hari = biru */
-  function newTag(it) {
+  function newTier(it) {
     if (!it.createdAt) return null;
     const days = Math.max(0, (Date.now() - it.createdAt) / 864e5);
-    if (days > 14) return null;
-    const n = Math.max(1, Math.ceil(days));
-    return el('span', { class: 'newtag ' + (days <= 7 ? 'gold' : 'blue'), title: `Ditambahkan ${n} hari lalu` }, el('span', { text: 'New' }));
+    return days > 14 ? null : days <= 7 ? 'gold' : 'blue';
+  }
+  function newTag(it) {
+    const t = newTier(it); if (!t) return null;
+    const n = Math.max(1, Math.ceil((Date.now() - it.createdAt) / 864e5));
+    return el('span', { class: 'newtag ' + t, title: `Ditambahkan ${n} hari lalu` }, el('span', { text: 'New' }));
   }
 
   /* label "New NIP" (hijau): produk yang dibuat dari Daftar NIP, bertahan 4 hari. Tampil juga bila "New" biasa masih ada. */
   const NIP_NEW_DAYS = 4;
+  const nipAtOf = it => it.nipAt || (it.by === 'Daftar NIP' ? it.updatedAt : 0);   // data lama (sebelum penanda ada): pakai waktu pembuatan
+  const nipNew = it => { const at = nipAtOf(it); return !!at && (Date.now() - at) / 864e5 <= NIP_NEW_DAYS; };
   function nipTag(it) {
-    const at = it.nipAt || (it.by === 'Daftar NIP' ? it.updatedAt : 0);   // data lama (sebelum penanda ada): pakai waktu pembuatan
-    if (!at) return null;
-    const days = Math.max(0, (Date.now() - at) / 864e5);
-    if (days > NIP_NEW_DAYS) return null;
-    const n = Math.max(1, Math.ceil(days));
+    if (!nipNew(it)) return null;
+    const n = Math.max(1, Math.ceil(Math.max(0, (Date.now() - nipAtOf(it)) / 864e5)));
     return el('span', { class: 'newtag green', title: `Ditambahkan dari Daftar NIP ${n} hari lalu` }, el('span', { text: 'New NIP' }));
   }
 
@@ -538,7 +568,7 @@
     s.append(p); return s;
   }
 
-  let qT; $('#q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { S.q = e.target.value; S.limit = 80; renderData(); }, 120); });
+  let qT; $('#q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { S.q = e.target.value; S.limit = 80; paintFilters(); renderData(); }, 120); });
   $('#btn-more').addEventListener('click', () => { S.limit += 200; renderData(); });
 
   $('#list').addEventListener('click', async e => {
