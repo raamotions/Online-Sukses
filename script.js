@@ -583,15 +583,17 @@
 
   /* ---------- unduh ---------- */
   const dx = $('#dlg-export'), fx = $('#form-export');
-  const MODE_TXT = { both: 'IMP & SKU', imp: 'IMP saja', sku: 'SKU saja', nip: 'NIP saja', skunip: 'SKU + NIP', impnip: 'IMP + NIP' };
-  const NEED = { both: [], imp: ['imp'], sku: ['sku'], nip: ['nip'], skunip: [], impnip: [] };
+  const MODE_TXT = { all: 'Semua (IMP - NIP - SKU)', both: 'IMP - SKU', imp: 'IMP saja', sku: 'SKU saja', nip: 'NIP saja', skunip: 'NIP - SKU', impnip: 'IMP - NIP' };
+  const NEED = { all: [], both: [], imp: ['imp'], sku: ['sku'], nip: ['nip'], skunip: [], impnip: [] };
   function prepareExport(mode) {
     const src = filtered();
     const hasImp = i => E.impNumber(i.imp) != null, hasSku = i => !!(i.sku || '').trim(), hasNip = i => Nip.nipNumber(i.nip) != null;
     const byImp = (a, b) => (E.impNumber(a.imp) ?? Infinity) - (E.impNumber(b.imp) ?? Infinity);
     const bySku = (a, b) => (a.sku || '').localeCompare(b.sku || '', 'id', { numeric: true });
     let rows;
-    if (mode === 'imp') rows = src.filter(hasImp).sort(byImp);
+    const inf = v => v == null ? Infinity : v, cmp = (x, y) => x === y ? 0 : x < y ? -1 : 1;
+    if (mode === 'all') rows = src.slice().sort((a, b) => cmp(inf(E.impNumber(a.imp)), inf(E.impNumber(b.imp))) || cmp(inf(Nip.nipNumber(a.nip)), inf(Nip.nipNumber(b.nip))) || bySku(a, b));
+    else if (mode === 'imp') rows = src.filter(hasImp).sort(byImp);
     else if (mode === 'sku') rows = src.filter(hasSku).sort(bySku);
     else if (mode === 'nip') rows = src.filter(hasNip).sort((a, b) => Nip.nipNumber(a.nip) - Nip.nipNumber(b.nip));
     else if (mode === 'skunip') rows = src.filter(i => hasNip(i) || hasSku(i)).sort((a, b) => (hasNip(a) && hasNip(b)) ? Nip.nipNumber(a.nip) - Nip.nipNumber(b.nip) : hasNip(a) ? -1 : hasNip(b) ? 1 : bySku(a, b));

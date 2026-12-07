@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/gear.svg">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <div class="fire-glow" aria-hidden="true"></div>
@@ -338,12 +338,13 @@
     </fieldset>
     <fieldset class="opts">
       <legend>Yang diunduh</legend>
-      <label class="opt"><input type="radio" name="basis" value="both" checked><span><b>IMP &amp; SKU</b><small>kolom IMP dan SKU dua-duanya</small></span></label>
-      <label class="opt"><input type="radio" name="basis" value="imp"><span><b>IMP saja</b><small>tanpa kolom SKU</small></span></label>
-      <label class="opt"><input type="radio" name="basis" value="sku"><span><b>SKU saja</b><small>tanpa kolom IMP</small></span></label>
+      <label class="opt"><input type="radio" name="basis" value="all" checked><span><b>Semua (IMP - NIP - SKU)</b><small>kolom IMP, NIP, dan SKU</small></span></label>
+      <label class="opt"><input type="radio" name="basis" value="impnip"><span><b>IMP - NIP</b><small>kolom IMP dan NIP</small></span></label>
+      <label class="opt"><input type="radio" name="basis" value="both"><span><b>IMP - SKU</b><small>kolom IMP dan SKU</small></span></label>
+      <label class="opt"><input type="radio" name="basis" value="skunip"><span><b>NIP - SKU</b><small>kolom NIP dan SKU</small></span></label>
+      <label class="opt"><input type="radio" name="basis" value="imp"><span><b>IMP saja</b><small>tanpa kolom NIP dan SKU</small></span></label>
       <label class="opt"><input type="radio" name="basis" value="nip"><span><b>NIP saja</b><small>tanpa kolom IMP dan SKU</small></span></label>
-      <label class="opt"><input type="radio" name="basis" value="skunip"><span><b>SKU + NIP</b><small>kolom NIP dan SKU</small></span></label>
-      <label class="opt"><input type="radio" name="basis" value="impnip"><span><b>IMP + NIP</b><small>kolom IMP dan NIP</small></span></label>
+      <label class="opt"><input type="radio" name="basis" value="sku"><span><b>SKU saja</b><small>tanpa kolom IMP dan NIP</small></span></label>
     </fieldset>
     <p class="meta" id="exp-info"></p>
     <div class="dlg-actions">
@@ -444,15 +445,15 @@
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 
-<script src="firebase-config.js?v=14"></script>
-<script src="seed-data.js?v=14"></script>
-<script src="nip-data.js?v=14"></script>
-<script src="engine.js?v=14"></script>
-<script src="nip.js?v=14"></script>
-<script src="fire.js?v=14"></script>
-<script src="theme.js?v=14"></script>
-<script src="store.js?v=14"></script>
-<script src="exporter.js?v=14"></script>
-<script src="script.js?v=14"></script>
+<script src="firebase-config.js?v=15"></script>
+<script src="seed-data.js?v=15"></script>
+<script src="nip-data.js?v=15"></script>
+<script src="engine.js?v=15"></script>
+<script src="nip.js?v=15"></script>
+<script src="fire.js?v=15"></script>
+<script src="theme.js?v=15"></script>
+<script src="store.js?v=15"></script>
+<script src="exporter.js?v=15"></script>
+<script src="script.js?v=15"></script>
 </body>
 </html>

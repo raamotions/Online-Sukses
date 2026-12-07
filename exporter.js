@@ -18,8 +18,9 @@
   const discOf = it => it.disc == null ? 8 : it.disc;
   /* meta.cols: 'imp' (IMP saja) | 'sku' (SKU saja) | 'both' (IMP & SKU) */
   const MODES = {
-    both: { name: 'IMP&SKU', text: 'IMP & SKU', k: ['imp', 'sku'] }, imp: { name: 'IMP', text: 'IMP saja', k: ['imp'] }, sku: { name: 'SKU', text: 'SKU saja', k: ['sku'] },
-    nip: { name: 'NIP', text: 'NIP saja', k: ['nip'] }, skunip: { name: 'SKU&NIP', text: 'SKU + NIP', k: ['nip', 'sku'] }, impnip: { name: 'IMP&NIP', text: 'IMP + NIP', k: ['imp', 'nip'] }
+    all: { name: 'IMP&NIP&SKU', text: 'Semua (IMP - NIP - SKU)', k: ['imp', 'nip', 'sku'] },
+    both: { name: 'IMP&SKU', text: 'IMP - SKU', k: ['imp', 'sku'] }, imp: { name: 'IMP', text: 'IMP saja', k: ['imp'] }, sku: { name: 'SKU', text: 'SKU saja', k: ['sku'] },
+    nip: { name: 'NIP', text: 'NIP saja', k: ['nip'] }, skunip: { name: 'SKU&NIP', text: 'NIP - SKU', k: ['nip', 'sku'] }, impnip: { name: 'IMP&NIP', text: 'IMP - NIP', k: ['imp', 'nip'] }
   };
   const modeOf = m => (m && MODES[m.cols]) ? m.cols : 'both';
   const modeName = m => MODES[modeOf(m)].name;
