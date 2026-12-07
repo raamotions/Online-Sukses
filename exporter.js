@@ -17,11 +17,16 @@
   const impText = it => it.imp == null ? '' : 'IMP/' + it.imp;
   const discOf = it => it.disc == null ? 8 : it.disc;
   /* meta.cols: 'imp' (IMP saja) | 'sku' (SKU saja) | 'both' (IMP & SKU) */
-  const modeOf = m => (m && (m.cols === 'imp' || m.cols === 'sku')) ? m.cols : 'both';
-  const modeName = m => ({ imp: 'IMP', sku: 'SKU', both: 'IMP&SKU' }[modeOf(m)]);
-  const modeText = m => ({ imp: 'IMP saja', sku: 'SKU saja', both: 'IMP & SKU' }[modeOf(m)]);
-  const colKeys = m => ['no'].concat(modeOf(m) !== 'sku' ? ['imp'] : [], modeOf(m) !== 'imp' ? ['sku'] : [], ['name', 'hpp', 'disc', 'net']);
-  const HDR = { no: 'No', imp: 'IMP', sku: 'SKU', name: 'Nama Produk', hpp: 'HPP', disc: 'Persenan HPP', net: 'HPP - Persenan' };
+  const MODES = {
+    both: { name: 'IMP&SKU', text: 'IMP & SKU', k: ['imp', 'sku'] }, imp: { name: 'IMP', text: 'IMP saja', k: ['imp'] }, sku: { name: 'SKU', text: 'SKU saja', k: ['sku'] },
+    nip: { name: 'NIP', text: 'NIP saja', k: ['nip'] }, skunip: { name: 'SKU&NIP', text: 'SKU + NIP', k: ['nip', 'sku'] }, impnip: { name: 'IMP&NIP', text: 'IMP + NIP', k: ['imp', 'nip'] }
+  };
+  const modeOf = m => (m && MODES[m.cols]) ? m.cols : 'both';
+  const modeName = m => MODES[modeOf(m)].name;
+  const modeText = m => MODES[modeOf(m)].text;
+  const colKeys = m => ['no'].concat(MODES[modeOf(m)].k, ['name', 'hpp', 'disc', 'net']);
+  const nipText = it => it.nip == null || it.nip === '' ? '' : 'NIP/' + String(it.nip).replace(/\D/g, '').padStart(4, '0');
+  const HDR = { no: 'No', imp: 'IMP', nip: 'NIP', sku: 'SKU', name: 'Nama Produk', hpp: 'HPP', disc: 'Persenan HPP', net: 'HPP - Persenan' };
   const kindText = m => m && m.kind === 'gabungan' ? 'Produk Gabungan' : 'Produk Satuan';
   const fileName = (m, ext) => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `ONLINE-SUKSES-${m && m.kind === 'gabungan' ? 'GABUNGAN-' : ''}${modeName(m)}-${p(d.getDate())}${p(d.getMonth() + 1)}${d.getFullYear()}.${ext}`; };
 
@@ -56,7 +61,7 @@
   /* ------------------------------ XLSX ------------------------------ */
   function buildXlsx(items, meta) {
     const K = colKeys(meta), cols = K.map(k => HDR[k]);
-    const WID = { no: 6, imp: 13, sku: 34, name: 62, hpp: 14, disc: 15, net: 18 };
+    const WID = { no: 6, imp: 13, nip: 13, sku: 34, name: 62, hpp: 14, disc: 15, net: 18 };
     const L = k => String.fromCharCode(65 + K.indexOf(k)), LAST = L('net');
     const colL = i => String.fromCharCode(65 + i);
     const cell = (r, c, v, s, kind) => {
@@ -75,6 +80,7 @@
         const c = K.indexOf(k);
         if (k === 'no') return cell(r, c, i + 1, NM, 'n');
         if (k === 'imp') return cell(r, c, impText(it), TX);
+        if (k === 'nip') return cell(r, c, nipText(it), TX);
         if (k === 'sku') return cell(r, c, it.sku, TX);
         if (k === 'name') return cell(r, c, it.name, TX);
         if (k === 'hpp') return cell(r, c, it.hpp, NM, 'n');
@@ -148,14 +154,14 @@
 
   function buildPdf(items, meta) {
     const PW = 842, PH = 595, M = 30, K = colKeys(meta);
-    const W = { no: 30, imp: 64, sku: 172, hpp: 68, disc: 84, net: 92 }, AL = { no: 'c', imp: 'l', sku: 'l', name: 'l', hpp: 'r', disc: 'r', net: 'r' };
+    const W = { no: 30, imp: 64, nip: 64, sku: 172, hpp: 68, disc: 84, net: 92 }, AL = { no: 'c', imp: 'l', nip: 'l', sku: 'l', name: 'l', hpp: 'r', disc: 'r', net: 'r' };
     const fixed = K.reduce((t, k) => t + (W[k] || 0), 0);
     W.name = 782 - fixed;
     const cols = K.map(k => ({ h: HDR[k], w: W[k], a: AL[k] }));
     const tableW = cols.reduce((s, c) => s + c.w, 0), x0 = (PW - tableW) / 2;
     const FS = 8, LH = 10.5, PAD = 4, HEAD_H = 20, FOOT = 34;
     const rows = items.map((it, i) => {
-      const cv = { no: String(i + 1), imp: impText(it) || '-', sku: it.sku || '-', name: it.name, hpp: it.hpp == null ? '-' : it.hpp.toLocaleString('id-ID'), disc: discOf(it) + '%', net: it.hpp == null ? '-' : net(it).toLocaleString('id-ID') };
+      const cv = { no: String(i + 1), imp: impText(it) || '-', nip: nipText(it) || '-', sku: it.sku || '-', name: it.name, hpp: it.hpp == null ? '-' : it.hpp.toLocaleString('id-ID'), disc: discOf(it) + '%', net: it.hpp == null ? '-' : net(it).toLocaleString('id-ID') };
       const cells = K.map(k => cv[k]);
       const lines = cells.map((c, k) => wrap(c, cols[k].w - PAD * 2, FS, false));
       return { lines, h: Math.max(...lines.map(l => l.length)) * LH + PAD * 2 - 2 };
@@ -212,7 +218,7 @@
           ln.forEach((t, li) => {
             const w = tw(t, FS, false);
             const tx = col.a === 'r' ? x + col.w - 10 - w : col.a === 'c' ? x + (col.w - w) / 2 : x + PAD;
-            text(t, tx, yy - PAD - 7 - li * LH + 1, FS, K[k] === 'imp' || K[k] === 'sku', K[k] === 'imp' || K[k] === 'sku' ? '#15181b' : '#2d3338');
+            text(t, tx, yy - PAD - 7 - li * LH + 1, FS, K[k] === 'imp' || K[k] === 'nip' || K[k] === 'sku', K[k] === 'imp' || K[k] === 'nip' || K[k] === 'sku' ? '#15181b' : '#2d3338');
           });
           x += col.w;
         });

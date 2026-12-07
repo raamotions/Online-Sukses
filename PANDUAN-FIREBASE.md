@@ -66,10 +66,14 @@ service cloud.firestore {
     }
     match /items/{id}   { allow read, write: if isAdm(); }
     match /options/{id} { allow read, write: if isAdm(); }
+    // Riwayat: salinan produk yang dihapus (bisa dipulihkan)
+    match /trash/{id}   { allow read, write: if isAdm(); }
   }
 }
 ```
 Artinya: hanya akun yang **sudah di-ACC Owner** yang bisa membaca/mengubah produk, warna, dan varian. Kode Owner (030201) diperiksa oleh aturan ini di server, jadi tidak tertulis di file aplikasi.
+
+**Penting setelah Revisi 12:** tambahkan baris `match /trash/{id}` di atas lalu Publish. Tanpa itu, tombol Hapus produk akan menolak (supaya tidak ada data hilang tanpa cadangan).
 
 **Penting setelah Revisi 7:**
 1. Publish aturan di atas dulu.

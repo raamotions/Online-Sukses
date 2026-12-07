@@ -30,6 +30,26 @@
   }
   function err(code, message) { const e = new Error(message); e.code = code; return e; }
 
+  /* ---------- Riwayat: pulihkan produk terhapus ----------
+     work = daftar produk saat ini (akan diubah); t = entri riwayat {origId, item}.
+     Produk dengan id sama ditimpa; bila tidak ada, dimasukkan lagi. IMP/NIP yang bentrok dengan produk LAIN dikosongkan. */
+  const nipNum = v => { const m = /(\d+)/.exec(String(v == null ? '' : v)); return m ? parseInt(m[1], 10) : null; };
+  function prepRestore(work, t) {
+    const it = { ...t.item, id: t.origId };
+    const idx = work.findIndex(x => x.id === it.id);
+    const others = work.filter(x => x.id !== it.id);
+    let impDropped = false, nipDropped = false;
+    const n = E.impNumber(it.imp);
+    if (n != null && others.some(x => E.impNumber(x.imp) === n)) { it.imp = null; impDropped = true; }
+    const k = nipNum(it.nip);
+    if (k != null && others.some(x => nipNum(x.nip) === k)) { it.nip = null; nipDropped = true; }
+    if (idx >= 0) work[idx] = it; else work.push(it);
+    return { it, existed: idx >= 0, impDropped, nipDropped };
+  }
+  const trashSort = arr => arr.sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+  /* penanda "New NIP" dibekukan saat produk diubah, supaya mengedit tidak memperpanjang 4 harinya */
+  const freezeNipAt = old => (old && !old.nipAt && old.by === 'Daftar NIP' && old.updatedAt) ? { nipAt: old.updatedAt } : {};
+
   const ROLES = { online: 'Online Adm', sukses: 'Sukses Adm', owner: 'Owner' };
   const MSG_PENDING = 'Akun kamu belum di-ACC Owner (atau sudah dihapus). Hubungi Owner, lalu coba masuk lagi.';
   /* Kode Owner (mode lokal) disimpan sebagai hash, bukan teks. Di mode Firebase kode diperiksa oleh Rules. */
@@ -45,7 +65,10 @@
     const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
     const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
     let listeners = new Set(), optListeners = new Set(), userListeners = new Set(), authCb = null, lastUser = null;
-    K.options = 'os_options'; K.chat = 'os_chat';
+    K.options = 'os_options'; K.chat = 'os_chat'; K.trash = 'os_trash';
+    const trashL = new Set();
+    const readTrash = () => trashSort(read(K.trash, []));
+    const emitTrash = () => { const l = readTrash(); trashL.forEach(f => f(l)); };
     const chatL = new Set();
     const readChat = () => read(K.chat, []).sort((a, b) => a.createdAt - b.createdAt);
     const emitChat = () => { const l = readChat(); chatL.forEach(f => f(l)); };
@@ -57,7 +80,7 @@
     const usersEmit = () => { const l = usersList(); userListeners.forEach(f => f(l)); };
     const mustOwner = () => { const ses = read(K.session, null), u = ses && read(K.users, {})[ses.username]; if (!u || u.role !== 'owner' || u.approved !== true) throw err('perm', 'Hanya Owner yang boleh melakukan ini.'); return ses.username; };
     const emitOpt = () => { const l = read(K.options, []); optListeners.forEach(f => f(l)); };
-    window.addEventListener('storage', e => { if (e.key === K.items) emit(); if (e.key === K.options) emitOpt(); if (e.key === K.chat) emitChat(); });
+    window.addEventListener('storage', e => { if (e.key === K.items) emit(); if (e.key === K.options) emitOpt(); if (e.key === K.chat) emitChat(); if (e.key === K.trash) emitTrash(); });
 
     return {
       mode: 'local',
@@ -135,6 +158,20 @@
       },
       subscribe(cb) { listeners.add(cb); cb(sortItems(read(K.items, []))); return () => listeners.delete(cb); },
 
+      subscribeTrash(cb) { trashL.add(cb); cb(readTrash()); return () => trashL.delete(cb); },
+      async restoreTrash(ids, user) {
+        const want = new Set(ids), picks = read(K.trash, []).filter(t => want.has(t.id)).sort((a, b) => (a.deletedAt || 0) - (b.deletedAt || 0));
+        const items = read(K.items, []), res = { added: 0, overwritten: 0, impDropped: 0, nipDropped: 0 };
+        for (const t of picks) {
+          const r = prepRestore(items, t);
+          if (r.existed) res.overwritten++; else res.added++;
+          if (r.impDropped) res.impDropped++; if (r.nipDropped) res.nipDropped++;
+        }
+        write(K.items, items);
+        write(K.trash, read(K.trash, []).filter(t => !want.has(t.id)));
+        emit(); emitTrash(); return res;
+      },
+
       subscribeOptions(cb) { optListeners.add(cb); cb(read(K.options, [])); return () => optListeners.delete(cb); },
       async saveOption(o) { const l = read(K.options, []).filter(x => x.id !== o.id); l.push(o); write(K.options, l); emitOpt(); },
       async deleteOption(id) { write(K.options, read(K.options, []).filter(x => x.id !== id)); emitOpt(); },
@@ -158,10 +195,26 @@
         if (i < 0) throw err('missing', 'Data tidak ditemukan.');
         const n = E.impNumber(patch.imp);
         if (n != null && items.some(x => x.id !== id && E.impNumber(x.imp) === n)) throw err('dup', `IMP/${n} sudah dipakai produk lain.`);
-        items[i] = { ...items[i], ...patch, imp: n, updatedAt: now(), editedBy: user.name };
+        items[i] = { ...items[i], ...freezeNipAt(items[i]), ...patch, imp: n, updatedAt: now(), editedBy: user.name };
         write(K.items, items); emit();
       },
-      async deleteItem(id) { write(K.items, read(K.items, []).filter(x => x.id !== id)); emit(); },
+      /* produk tidak hilang begitu saja: salinannya masuk Riwayat dulu */
+      async deleteItem(id, user) {
+        const items = read(K.items, []), it = items.find(x => x.id === id);
+        if (it) {
+          const { id: _x, ...rest } = it, tr = read(K.trash, []);
+          tr.push({ id: rnd(), origId: id, deletedAt: now(), deletedBy: user ? user.name : '-', item: rest });
+          try { write(K.trash, tr); } catch (e) { throw err('full', 'Penyimpanan perangkat penuh, produk belum dihapus.'); }
+        }
+        write(K.items, items.filter(x => x.id !== id)); emit(); emitTrash();
+      },
+      /* links: [{id, nip}] -> isi NIP produk yang sudah ada; creates: produk baru (imp boleh kosong). Tidak ada yang dihapus. */
+      async applyNip(links, creates, user) {
+        const items = read(K.items, []), byId = new Map(items.map(x => [x.id, x]));
+        links.forEach(l => { const x = byId.get(l.id); if (x) { x.nip = l.nip; x.updatedAt = now(); x.editedBy = user.name; } });
+        creates.forEach((raw, i) => items.push({ ...raw, id: rnd(), by: 'Daftar NIP', byUser: user.username, createdAt: SEED_TS - 1, updatedAt: now(), nipAt: now(), seq: 1000 + i }));
+        write(K.items, items); emit();
+      },
       async importSeed(seed, user) {
         const items = read(K.items, []);
         seed.forEach((s, i) => items.push({ ...s, id: rnd(), by: 'Data awal Excel', byUser: user.username, createdAt: SEED_TS, updatedAt: SEED_TS, seq: i, disc: 8 }));
@@ -184,7 +237,7 @@
     try { db = Fs.initializeFirestore(app, { localCache: Fs.persistentLocalCache() }); }
     catch (e) { db = Fs.getFirestore(app); }
     const itemsCol = Fs.collection(db, 'items');
-    let live = [];
+    let live = [], liveTrash = [];
 
     const fbErr = e => {
       const c = e && e.code || '';
@@ -336,6 +389,30 @@
           e => { console.error(e); cb(live, fbErr(e)); });
       },
 
+      subscribeTrash(cb) {
+        return Fs.onSnapshot(Fs.collection(db, 'trash'), snap => { liveTrash = trashSort(snap.docs.map(fromDoc)); cb(liveTrash); },
+          e => { console.error(e); cb(liveTrash, fbErr(e)); });
+      },
+      async restoreTrash(ids, user) {
+        const want = new Set(ids), picks = liveTrash.filter(t => want.has(t.id)).sort((a, b) => (a.deletedAt || 0) - (b.deletedAt || 0));
+        const work = live.map(x => ({ ...x })), res = { added: 0, overwritten: 0, impDropped: 0, nipDropped: 0 }, ops = [];
+        for (const t of picks) {
+          const r = prepRestore(work, t);
+          if (r.existed) res.overwritten++; else res.added++;
+          if (r.impDropped) res.impDropped++; if (r.nipDropped) res.nipDropped++;
+          const { id, ...data } = r.it;
+          ops.push([Fs.doc(db, 'items', id), clean(data), Fs.doc(db, 'trash', t.id)]);
+        }
+        try {
+          for (let i = 0; i < ops.length; i += 200) {
+            const batch = Fs.writeBatch(db);
+            ops.slice(i, i + 200).forEach(o => { batch.set(o[0], o[1]); batch.delete(o[2]); });
+            await batch.commit();
+          }
+        } catch (e) { throw fbErr(e); }
+        return res;
+      },
+
       subscribeOptions(cb) {
         return Fs.onSnapshot(Fs.collection(db, 'options'), snap => cb(snap.docs.map(fromDoc)), e => console.error(e));
       },
@@ -376,10 +453,36 @@
       async updateItem(id, patch, user) {
         const n = E.impNumber(patch.imp);
         if (n != null && live.some(x => x.id !== id && E.impNumber(x.imp) === n)) throw err('dup', `IMP/${n} sudah dipakai produk lain.`);
-        try { await Fs.updateDoc(Fs.doc(db, 'items', id), clean({ ...patch, imp: n == null ? null : n, updatedAt: now(), editedBy: user.name })); }
+        const old = live.find(x => x.id === id);
+        try { await Fs.updateDoc(Fs.doc(db, 'items', id), clean({ ...freezeNipAt(old), ...patch, imp: n == null ? null : n, updatedAt: now(), editedBy: user.name })); }
         catch (e) { throw fbErr(e); }
       },
-      async deleteItem(id) { try { await Fs.deleteDoc(Fs.doc(db, 'items', id)); } catch (e) { throw fbErr(e); } },
+      /* salinan produk masuk koleksi "trash" (Riwayat) dalam satu langkah dengan penghapusan */
+      async deleteItem(id, user) {
+        const it = live.find(x => x.id === id);
+        try {
+          const batch = Fs.writeBatch(db);
+          if (it) { const { id: _x, ...rest } = it; batch.set(Fs.doc(Fs.collection(db, 'trash')), { origId: id, deletedAt: now(), deletedBy: user ? user.name : '-', item: clean(rest) }); }
+          batch.delete(Fs.doc(db, 'items', id));
+          await batch.commit();
+        } catch (e) {
+          const f = fbErr(e);
+          throw f.code === 'perm' ? err('perm', 'Produk belum dihapus: aturan Firestore untuk Riwayat ("trash") belum dipasang. Lihat PANDUAN-FIREBASE.md.') : f;
+        }
+      },
+      async applyNip(links, creates, user) {
+        const ops = [
+          ...links.map(l => ({ ref: Fs.doc(db, 'items', l.id), patch: { nip: l.nip, updatedAt: now(), editedBy: user.name } })),
+          ...creates.map(raw => ({ ref: Fs.doc(itemsCol), data: clean({ ...raw, by: 'Daftar NIP', byUser: user.username, createdAt: SEED_TS - 1, updatedAt: now(), nipAt: now(), seq: 1000 }) }))
+        ];
+        try {
+          for (let i = 0; i < ops.length; i += 400) {
+            const batch = Fs.writeBatch(db);
+            ops.slice(i, i + 400).forEach(o => o.data ? batch.set(o.ref, o.data) : batch.update(o.ref, o.patch));
+            await batch.commit();
+          }
+        } catch (e) { throw fbErr(e); }
+      },
       async importSeed(seed, user) {
         try {
           const used = new Set();

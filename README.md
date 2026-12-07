@@ -66,3 +66,18 @@ Android Chrome: tombol **Pasang** / menu ⋮ → Instal aplikasi. iPhone Safari:
 ## Revisi 9 — Notifikasi (sederhana)
 - Ikon 🔔 (bar atas & Ruang Diskusi): **Otomatis jam kerja** (bawaan 08.00–18.00, jam bisa diubah), **Selalu hidup**, atau **Mute**; pengaturan pop-up, suara, dan pengingat 10 menit.
 - Pop-up layar HP/laptop + angka merah (badge) bekerja **selama aplikasi/tab masih terbuka**. Tidak memakai server tambahan.
+
+
+## Revisi 11 — NIP
+
+- **Kolom NIP** di antara IMP dan SKU (tabel, kartu HP, dan form Ubah). Nomor NIP boleh kosong (tampil `NIP/-`); IMP kosong tampil `IMP/-`.
+- **Cocokkan NIP** (tombol di atas daftar Produk Satuan): daftar 629 NIP (`nip-data.js`) dicocokkan dengan nama produk yang sudah ada. Nama persis sama otomatis cocok; nama mirip (mis. *Vixion* ≈ *Vixioon*, *Domination* ≈ *Dominotion*) ditampilkan dulu untuk dicentang. Warna dan angka tipe/ukuran harus sama supaya produk berbeda tidak tertukar.
+- NIP yang tidak ada pasangannya dibuat sebagai **produk baru**: SKU otomatis (dijamin tidak kembar), IMP dikosongkan. **Tidak ada data lama yang dihapus atau diubah** selain pengisian NIP.
+- **Unduh** punya tiga pilihan baru: *NIP saja*, *SKU + NIP*, *IMP + NIP* (Excel & PDF). Pilihan lama tidak berubah.
+- Berkas baru: `nip.js`, `nip-data.js`. Cache service worker `os-v12`. Aturan Firebase tidak perlu diubah.
+
+## Revisi 12 — Label New NIP & menu Riwayat
+- Produk yang **dibuat dari Daftar NIP** (tombol Cocokkan NIP) diberi label hijau **New NIP** selama **4 hari**, di tabel (web) dan kartu (HP). Bila produk itu juga punya label **New**, keduanya tampil berdampingan. Produk NIP yang dibuat sebelum revisi ini memakai waktu pembuatannya; mengubah produk tidak memperpanjang 4 harinya.
+- Menu baru **Riwayat** (semua admin): produk yang dihapus disimpan di sini. Centang satu atau banyak (atau **Pilih semua**), lalu **Pulihkan terpilih** / **Pulihkan semua** / tombol **Pulihkan** per baris. Ada pop-up konfirmasi; data yang masih ada di daftar akan **tertimpa**, yang sudah tidak ada akan **dimasukkan kembali**. Bila IMP/NIP yang dipulihkan sudah dipakai produk lain, nomor itu dikosongkan (diberi tahu).
+- Hanya penghapusan **setelah revisi ini** yang tercatat di Riwayat.
+- **Firebase: tambahkan aturan `trash`** (PANDUAN-FIREBASE.md) lalu Publish. Cache `os-v13`, link `?v=13`.

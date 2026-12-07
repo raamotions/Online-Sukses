@@ -52,6 +52,8 @@
   let store, user = null, unsubUsers = null, unsubChat = null, userRows = [], items = [], options = [], registry = new Map(), unsub = null, unsubOpt = null, storeError = null;
   const S = { name: '', colors: new Set(), cards: [], disc: 8, q: '', limit: 80, tab: 'mesin', kind: 'satuan', listKind: 'satuan', editId: null, editPhoto: null, expRows: [] };
   let deferredInstall = null;
+  let trash = [], trashErr = null, unsubTrash = null;
+  S.trashSel = new Set(); S.trashQ = ''; S.trashLimit = 100;
 
   /* ---------- toast ---------- */
   function toast(msg, kind, action) {
@@ -168,9 +170,10 @@
     if (unsubOpt) { unsubOpt(); unsubOpt = null; }
     if (unsubUsers) { unsubUsers(); unsubUsers = null; }
     if (unsubChat) { unsubChat(); unsubChat = null; }
+    if (unsubTrash) { unsubTrash(); unsubTrash = null; }
     chatReset();
     if (!u) {
-      items = []; userRows = []; S.tab = 'mesin'; setRole(null); paintRole();
+      items = []; userRows = []; trash = []; trashErr = null; S.trashSel.clear(); S.tab = 'mesin'; setRole(null); paintRole();
       $$('#view-auth input').forEach(i => { i.value = ''; i.type = i.type === 'text' && i.id.endsWith('pass') ? 'password' : i.type; }); switchAuth('login'); showView(true); return;
     }
     $('#user-name').textContent = u.name;
@@ -179,6 +182,7 @@
     resetMachine(true);
     unsubOpt = store.subscribeOptions(onOptions);
     unsub = store.subscribe(onItems);
+    unsubTrash = store.subscribeTrash(onTrash);
     if (isOwner()) unsubUsers = store.subscribeUsers(onUsers);
     chatStart(); unsubChat = store.subscribeChat(onChat);
     setTab(S.tab);
@@ -274,8 +278,9 @@
     S.tab = t;
     $$('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
     const list = t === 'satuan' || t === 'gabungan';
-    $('#pane-mesin').hidden = t !== 'mesin'; $('#pane-data').hidden = !list; $('#pane-ruang').hidden = t !== 'ruang'; $('#pane-chat').hidden = t !== 'chat';
+    $('#pane-mesin').hidden = t !== 'mesin'; $('#pane-data').hidden = !list; $('#pane-ruang').hidden = t !== 'ruang'; $('#pane-chat').hidden = t !== 'chat'; $('#pane-riwayat').hidden = t !== 'riwayat';
     if (t === 'chat') { chatOpened(); }
+    if (t === 'riwayat') { S.trashQ = ''; S.trashLimit = 100; $('#tq').value = ''; renderTrash(); }
     if (list) { S.listKind = t; S.q = ''; S.limit = 80; $('#q').value = ''; renderData(); }
     window.scrollTo({ top: 0 });
   }
@@ -460,7 +465,7 @@
     const base = kindItems();
     if (!toks.length) return base;
     return base.filter(i => {
-      const hay = (i.name + ' ' + (i.sku || '') + ' ' + (i.imp != null ? 'imp/' + i.imp : '')).toLowerCase();
+      const hay = (i.name + ' ' + (i.sku || '') + ' ' + (i.imp != null ? 'imp/' + i.imp : '') + ' ' + Nip.nipLabel(i.nip)).toLowerCase();
       return toks.every(t => hay.includes(t));
     });
   }
@@ -484,7 +489,7 @@
 
     const show = list.slice(0, S.limit);
     const thead = el('thead', {}, el('tr', {},
-      el('th', { text: 'No' }), el('th', { text: 'IMP' }), el('th', { text: 'SKU' }), el('th', { text: 'Nama Produk' }),
+      el('th', { text: 'No' }), el('th', { text: 'IMP' }), el('th', { text: 'NIP' }), el('th', { text: 'SKU' }), el('th', { text: 'Nama Produk' }),
       el('th', { class: 'r', text: 'HPP' }), el('th', { class: 'r', text: 'Persenan HPP' }), el('th', { class: 'r', text: 'HPP - Persenan' }), el('th')));
     const tbody = el('tbody');
     show.forEach((it, i) => {
@@ -492,9 +497,10 @@
       const th = el('span', { class: 'ph sm' }); fillPh(th, it.photo);
       tbody.append(el('tr', { 'data-id': it.id },
         el('td', { class: 'no', text: i + 1 }),
-        el('td', { class: 'imp' }, E.impLabel(it.imp) ? el('span', { class: 'impchip', text: E.impLabel(it.imp) }) : el('span', { class: 'dim', text: '—' })),
+        el('td', { class: 'imp' }, E.impLabel(it.imp) ? el('span', { class: 'impchip', text: E.impLabel(it.imp) }) : el('span', { class: 'dim', text: 'IMP/-' })),
+        el('td', { class: 'nip' }, Nip.nipLabel(it.nip) ? el('span', { class: 'impchip nipchip', text: Nip.nipLabel(it.nip) }) : el('span', { class: 'dim', text: 'NIP/-' })),
         el('td', { class: 'sku', title: 'Ketuk untuk menyalin', 'data-copy': it.sku || '' }, it.sku || el('span', { class: 'empty-sku', text: '— belum ada SKU' })),
-        el('td', { class: 'nm' }, el('div', { class: 'nmrow' }, th, el('span', { class: 'nmt' }, it.name, newTag(it)))),
+        el('td', { class: 'nm' }, el('div', { class: 'nmrow' }, th, el('span', { class: 'nmt' }, it.name, newTag(it), nipTag(it)))),
         el('td', { class: 'r h', 'data-l': 'HPP', text: it.hpp == null ? '—' : fmt(it.hpp) }),
         el('td', { class: 'r p', 'data-l': 'Persenan' }, el('span', { class: 'pct', text: +d.toFixed(1) + '%' })),
         el('td', { class: 'r n', 'data-l': 'HPP - Persenan', text: n == null ? '—' : fmt(n) }),
@@ -512,6 +518,17 @@
     if (days > 14) return null;
     const n = Math.max(1, Math.ceil(days));
     return el('span', { class: 'newtag ' + (days <= 7 ? 'gold' : 'blue'), title: `Ditambahkan ${n} hari lalu` }, el('span', { text: 'New' }));
+  }
+
+  /* label "New NIP" (hijau): produk yang dibuat dari Daftar NIP, bertahan 4 hari. Tampil juga bila "New" biasa masih ada. */
+  const NIP_NEW_DAYS = 4;
+  function nipTag(it) {
+    const at = it.nipAt || (it.by === 'Daftar NIP' ? it.updatedAt : 0);   // data lama (sebelum penanda ada): pakai waktu pembuatan
+    if (!at) return null;
+    const days = Math.max(0, (Date.now() - at) / 864e5);
+    if (days > NIP_NEW_DAYS) return null;
+    const n = Math.max(1, Math.ceil(days));
+    return el('span', { class: 'newtag green', title: `Ditambahkan dari Daftar NIP ${n} hari lalu` }, el('span', { text: 'New NIP' }));
   }
 
   function svgPencil() {
@@ -536,22 +553,26 @@
 
   /* ---------- unduh ---------- */
   const dx = $('#dlg-export'), fx = $('#form-export');
-  const MODE_TXT = { both: 'IMP & SKU', imp: 'IMP saja', sku: 'SKU saja' };
+  const MODE_TXT = { both: 'IMP & SKU', imp: 'IMP saja', sku: 'SKU saja', nip: 'NIP saja', skunip: 'SKU + NIP', impnip: 'IMP + NIP' };
+  const NEED = { both: [], imp: ['imp'], sku: ['sku'], nip: ['nip'], skunip: [], impnip: [] };
   function prepareExport(mode) {
     const src = filtered();
-    const hasImp = i => E.impNumber(i.imp) != null, hasSku = i => !!(i.sku || '').trim();
+    const hasImp = i => E.impNumber(i.imp) != null, hasSku = i => !!(i.sku || '').trim(), hasNip = i => Nip.nipNumber(i.nip) != null;
     const byImp = (a, b) => (E.impNumber(a.imp) ?? Infinity) - (E.impNumber(b.imp) ?? Infinity);
     const bySku = (a, b) => (a.sku || '').localeCompare(b.sku || '', 'id', { numeric: true });
     let rows;
     if (mode === 'imp') rows = src.filter(hasImp).sort(byImp);
     else if (mode === 'sku') rows = src.filter(hasSku).sort(bySku);
+    else if (mode === 'nip') rows = src.filter(hasNip).sort((a, b) => Nip.nipNumber(a.nip) - Nip.nipNumber(b.nip));
+    else if (mode === 'skunip') rows = src.filter(i => hasNip(i) || hasSku(i)).sort((a, b) => (hasNip(a) && hasNip(b)) ? Nip.nipNumber(a.nip) - Nip.nipNumber(b.nip) : hasNip(a) ? -1 : hasNip(b) ? 1 : bySku(a, b));
+    else if (mode === 'impnip') rows = src.filter(i => hasImp(i) || hasNip(i)).sort((a, b) => (hasImp(a) && hasImp(b)) ? byImp(a, b) : hasImp(a) ? -1 : hasImp(b) ? 1 : Nip.nipNumber(a.nip) - Nip.nipNumber(b.nip));
     else rows = src.slice().sort((a, b) => (byImp(a, b) === 0 || isNaN(byImp(a, b))) ? bySku(a, b) : byImp(a, b));
     return { rows, skipped: src.length - rows.length, total: src.length };
   }
   function refreshExportInfo() {
     const mode = fx.basis.value, r = prepareExport(mode);
     $('#exp-info').textContent = `${r.rows.length} produk akan diunduh${S.q ? ' (hasil pencarian)' : ''} · ${MODE_TXT[mode]}.` +
-      (r.skipped ? ` ${r.skipped} produk tidak punya ${mode.toUpperCase()} sehingga tidak ikut.` : '');
+      (r.skipped ? ` ${r.skipped} produk tidak ikut karena kolom yang dipilih kosong.` : '');
     $('#btn-exp-go').disabled = r.rows.length === 0;
   }
   $('#btn-export').addEventListener('click', () => { refreshExportInfo(); dx.showModal(); });
@@ -567,6 +588,48 @@
       if (fmtSel === 'pdf') window.Exporter.exportPdf(r.rows, meta); else window.Exporter.exportExcel(r.rows, meta);
       dx.close(); toast(`${fmtSel === 'pdf' ? 'PDF' : 'Excel'} dibuat: ${r.rows.length} produk (${MODE_TXT[mode]}).`, 'ok');
     } catch (err) { toast('Gagal membuat file: ' + err.message, 'bad'); }
+  });
+
+  /* ---------- cocokkan NIP ---------- */
+  const dn = $('#dlg-nip'), fn = $('#form-nip'); let nipPlan = null;
+  $('#btn-nip').addEventListener('click', () => {
+    const list = window.NIP_LIST || [];
+    const usedNip = new Set(items.map(i => Nip.nipNumber(i.nip)).filter(n => n != null));
+    const rows = list.filter(r => !usedNip.has(r.nip));
+    const cands = items.filter(i => kindOf(i) === 'satuan' && Nip.nipNumber(i.nip) == null);
+    $('#nip-msg').textContent = '';
+    if (!list.length) { toast('Daftar NIP belum ada di aplikasi.', 'bad'); return; }
+    const m = Nip.match(cands, rows);
+    nipPlan = { pairs: m.pairs, unmatched: m.unmatched, fuzzy: m.pairs.filter(p => !p.exact) };
+    const ex = m.pairs.length - nipPlan.fuzzy.length;
+    $('#nip-sum').textContent = `${list.length} NIP di daftar · ${list.length - rows.length} sudah terpasang. ` +
+      `Ditemukan ${ex} nama persis sama dan ${nipPlan.fuzzy.length} nama mirip. ${m.unmatched.length} NIP tidak punya pasangan.`;
+    const box = $('#nip-review'); box.replaceChildren();
+    if (nipPlan.fuzzy.length) {
+      box.append(el('p', { class: 'meta', text: 'Nama mirip — hilangkan centang bila bukan produk yang sama:' }));
+      nipPlan.fuzzy.forEach(p => {
+        p.on = true;
+        box.append(el('label', { class: 'opt nipfz' }, el('input', { type: 'checkbox', checked: true, onchange: ev => { p.on = ev.target.checked; } }),
+          el('span', {}, el('b', { text: Nip.nipLabel(p.nip) + ' · ' + p.nipName }), el('small', { text: '≈ ' + p.item.name }))));
+      });
+    }
+    $('#btn-nip-go').disabled = !(m.pairs.length || m.unmatched.length);
+    dn.showModal();
+  });
+  $('#btn-nip-cancel').addEventListener('click', () => dn.close());
+  dn.addEventListener('click', e => { if (e.target === dn) dn.close(); });
+  fn.addEventListener('submit', async e => {
+    e.preventDefault(); if (!nipPlan) return;
+    const btn = $('#btn-nip-go'); busy(btn, true);
+    try {
+      const keep = nipPlan.pairs.filter(p => p.exact || p.on);
+      const rest = nipPlan.unmatched.concat(nipPlan.pairs.filter(p => !(p.exact || p.on)).map(p => ({ nip: p.nip, name: p.nipName })));
+      const creates = $('#nip-create').checked ? Nip.buildNew(rest, items) : [];
+      await store.applyNip(keep.map(p => ({ id: p.item.id, nip: p.nip })), creates, user);
+      dn.close();
+      toast(`NIP terpasang: ${keep.length} produk cocok, ${creates.length} produk baru (IMP/-).`, 'ok');
+    } catch (err) { $('#nip-msg').textContent = err.message || 'Gagal menerapkan NIP.'; }
+    busy(btn, false);
   });
 
   $('#btn-to-mesin').addEventListener('click', () => { S.kind = S.listKind; paintKind(); setTab('mesin'); });
@@ -593,7 +656,7 @@
     const it = items.find(x => x.id === id); if (!it) return;
     S.editId = id; S.editPhoto = it.photo || null; paintEditPhoto();
     fe.kind.value = kindOf(it);
-    fe.name.value = it.name; fe.imp.value = it.imp == null ? '' : it.imp; fe.hpp.value = it.hpp == null ? '' : fmt(it.hpp); fe.sku.value = it.sku || '';
+    fe.name.value = it.name; fe.imp.value = it.imp == null ? '' : it.imp; fe.nip.value = it.nip == null ? '' : it.nip; fe.hpp.value = it.hpp == null ? '' : fmt(it.hpp); fe.sku.value = it.sku || '';
     fe.disc.value = it.disc == null ? 8 : it.disc;
     const ps = E.parseSku(it.sku); fillEditSelects(E.guessColor(it), (ps && ps.base) || it.variant || '00');
     $('#msg-edit').textContent = '';
@@ -617,22 +680,137 @@
   fe.addEventListener('submit', async e => {
     e.preventDefault();
     const btn = fe.querySelector('button[type=submit]'), msg = $('#msg-edit');
-    const name = fe.name.value.trim(), imp = digits(fe.imp.value), sku = fe.sku.value.trim();
+    const name = fe.name.value.trim(), imp = digits(fe.imp.value), nip = Nip.nipNumber(digits(fe.nip.value)), sku = fe.sku.value.trim();
     let disc = parseFloat(fe.disc.value); if (isNaN(disc)) disc = 8; disc = Math.min(99, Math.max(0, disc));
-    if (!name || !imp || !sku) { msg.textContent = 'Nama, IMP, dan SKU wajib diisi.'; return; }
+    if (!name || !sku) { msg.textContent = 'Nama dan SKU wajib diisi.'; return; }
+    if (nip != null && items.some(x => x.id !== S.editId && Nip.nipNumber(x.nip) === nip)) { msg.textContent = `NIP/${String(nip).padStart(4, '0')} sudah dipakai produk lain.`; return; }
     busy(btn, true);
     try {
-      await store.updateItem(S.editId, { name, imp, sku, hpp: parseHpp(fe.hpp.value), disc, color: editColor.value, variant: editVariant.value, kind: fe.kind.value, photo: S.editPhoto || null }, user);
+      await store.updateItem(S.editId, { name, imp, nip, sku, hpp: parseHpp(fe.hpp.value), disc, color: editColor.value, variant: editVariant.value, kind: fe.kind.value, photo: S.editPhoto || null }, user);
       dlg.close(); toast('Perubahan disimpan.', 'ok');
     } catch (err) { msg.textContent = err.message; }
     busy(btn, false);
   });
   $('#btn-del').addEventListener('click', async () => {
     const it = items.find(x => x.id === S.editId); if (!it) return;
-    if (!confirm(`Hapus "${it.name}" (${E.impLabel(it.imp) || 'tanpa IMP'}) dari daftar?`)) return;
-    try { await store.deleteItem(S.editId); dlg.close(); toast('Produk dihapus.', 'ok'); } catch (err) { $('#msg-edit').textContent = err.message; }
+    if (!confirm(`Hapus "${it.name}" (${E.impLabel(it.imp) || 'tanpa IMP'}) dari daftar?\n\nProduk akan masuk menu Riwayat dan masih bisa dipulihkan.`)) return;
+    const id = S.editId, btn = $('#btn-del'); busy(btn, true);
+    try { await store.deleteItem(id, user); dlg.close(); toast('Produk dihapus. Bisa dipulihkan dari menu Riwayat.', 'ok', { label: 'Buka Riwayat', fn: () => setTab('riwayat') }); }
+    catch (err) { $('#msg-edit').textContent = err.message; }
+    busy(btn, false);
   });
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+  /* =====================================================================
+     RIWAYAT — produk yang pernah dihapus, bisa dipulihkan satuan / massal
+     ===================================================================== */
+  function onTrash(list, error) {
+    trash = list; trashErr = error || null;
+    const ids = new Set(list.map(t => t.id));
+    [...S.trashSel].forEach(id => { if (!ids.has(id)) S.trashSel.delete(id); });
+    const n = list.length.toLocaleString('id-ID');
+    $$('[data-count=trash]').forEach(b => { b.textContent = n; b.hidden = !list.length; });
+    renderTrash();
+  }
+  const pad0 = n => String(n).padStart(2, '0');
+  const whenTxt = t => { const d = new Date(t); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${pad0(d.getHours())}:${pad0(d.getMinutes())}`; };
+  function trashFiltered() {
+    const toks = S.trashQ.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!toks.length) return trash;
+    return trash.filter(t => {
+      const i = t.item || {};
+      const hay = (i.name + ' ' + (i.sku || '') + ' ' + (i.imp != null ? 'imp/' + i.imp : '') + ' ' + Nip.nipLabel(i.nip) + ' ' + (t.deletedBy || '')).toLowerCase();
+      return toks.every(k => hay.includes(k));
+    });
+  }
+  function renderTrash() {
+    const host = $('#tlist'); if (!host) return;
+    const list = trashFiltered(), alive = new Set(items.map(x => x.id));
+    const nSel = trash.filter(t => S.trashSel.has(t.id)).length;
+    $('#trash-sum').textContent = trash.length ? `${trash.length} data terhapus` : '';
+    $('#trash-err').hidden = !trashErr; $('#trash-err-t').textContent = trashErr ? trashErr.message : '';
+    const none = !trashErr && trash.length === 0;
+    $('#empty-trash').hidden = !(none || (!trashErr && trash.length && !list.length));
+    $('#empty-trash-t').textContent = none ? 'Belum ada data terhapus' : 'Tidak ada yang cocok';
+    $('#empty-trash-p').textContent = none ? 'Kalau kamu menghapus produk, salinannya muncul di sini dan bisa dipulihkan.' : 'Coba kata pencarian lain.';
+    $('#trash-bar').hidden = !list.length; $('.trash-help').hidden = !trash.length;
+    const all = $('#t-all'), selInList = list.filter(t => S.trashSel.has(t.id)).length;
+    all.checked = list.length > 0 && selInList === list.length; all.indeterminate = selInList > 0 && selInList < list.length;
+    $('#btn-restore-sel').textContent = `Pulihkan terpilih (${nSel})`; $('#btn-restore-sel').disabled = nSel === 0;
+    $('#btn-restore-all').textContent = `Pulihkan semua (${list.length})`; $('#btn-restore-all').disabled = list.length === 0;
+    const show = list.slice(0, S.trashLimit);
+    host.replaceChildren(...show.map(t => {
+      const it = t.item || {}, on = S.trashSel.has(t.id), th = el('span', { class: 'ph sm' }); fillPh(th, it.photo);
+      const chips = [
+        E.impLabel(it.imp) ? el('span', { class: 'impchip', text: E.impLabel(it.imp) }) : null,
+        Nip.nipLabel(it.nip) ? el('span', { class: 'impchip nipchip', text: Nip.nipLabel(it.nip) }) : null,
+        it.sku ? el('span', { class: 'tsku', text: it.sku }) : null,
+        el('span', { class: 'tkind', text: kindOf(it) === 'gabungan' ? 'Gabungan' : 'Satuan' })
+      ];
+      return el('div', { class: 'trow' + (on ? ' on' : ''), 'data-tid': t.id },
+        el('input', { type: 'checkbox', checked: on, 'aria-label': 'Pilih ' + it.name, 'data-tpick': t.id }),
+        th,
+        el('div', { class: 'tinfo' },
+          el('div', { class: 'tname', text: it.name }),
+          el('div', { class: 'tchips' }, chips),
+          el('small', { class: 'meta', text: `Dihapus oleh ${t.deletedBy || '-'} · ${whenTxt(t.deletedAt || 0)}` })),
+        el('div', { class: 'tact' },
+          el('span', { class: 'tstat ' + (alive.has(t.origId) ? 'over' : 'add'), text: alive.has(t.origId) ? 'Akan menimpa data yang ada' : 'Akan dikembalikan' }),
+          el('button', { type: 'button', class: 'btn small', 'data-restore': t.id, text: 'Pulihkan' })));
+    }));
+    $('#tmore').hidden = list.length <= S.trashLimit;
+    $('#btn-tmore').textContent = `Tampilkan lebih banyak (${list.length - S.trashLimit} lagi)`;
+  }
+  let tqT; $('#tq').addEventListener('input', e => { clearTimeout(tqT); tqT = setTimeout(() => { S.trashQ = e.target.value; S.trashLimit = 100; renderTrash(); }, 120); });
+  $('#btn-tmore').addEventListener('click', () => { S.trashLimit += 200; renderTrash(); });
+  $('#t-all').addEventListener('change', e => {
+    trashFiltered().forEach(t => { if (e.target.checked) S.trashSel.add(t.id); else S.trashSel.delete(t.id); });
+    renderTrash();
+  });
+  $('#tlist').addEventListener('click', e => {
+    const b = e.target.closest('[data-restore]');
+    if (b) return askRestore([b.dataset.restore]);
+    const row = e.target.closest('[data-tid]'); if (!row) return;
+    const id = row.dataset.tid, isBox = e.target.matches('input[type=checkbox]');
+    const on = isBox ? e.target.checked : !S.trashSel.has(id);
+    if (on) S.trashSel.add(id); else S.trashSel.delete(id);
+    renderTrash();
+  });
+  $('#btn-restore-sel').addEventListener('click', () => askRestore(trash.filter(t => S.trashSel.has(t.id)).map(t => t.id)));
+  $('#btn-restore-all').addEventListener('click', () => askRestore(trashFiltered().map(t => t.id)));
+
+  /* konfirmasi sebelum memulihkan */
+  const drs = $('#dlg-restore'); let restoreIds = [];
+  function askRestore(ids) {
+    const picks = trash.filter(t => ids.includes(t.id)); if (!picks.length) return;
+    restoreIds = picks.map(t => t.id);
+    const alive = new Set(items.map(x => x.id));
+    const over = picks.filter(t => alive.has(t.origId)).length, add = picks.length - over;
+    $('#rs-main').textContent = picks.length === 1
+      ? `Apakah kamu yakin ingin mengembalikan “${(picks[0].item || {}).name}”?`
+      : `Apakah kamu yakin ingin mengembalikan ${picks.length} produk ini?`;
+    $('#rs-detail').textContent = 'Jika datanya masih ada di daftar, data yang lama akan tertimpa oleh data yang kamu pulihkan. Jika sudah tidak ada, data ini akan masuk kembali ke daftar kamu.';
+    $('#rs-count').replaceChildren(
+      ...(over ? [el('li', { class: 'over', text: `${over} produk akan menimpa data yang ada` })] : []),
+      ...(add ? [el('li', { class: 'add', text: `${add} produk akan dikembalikan ke daftar` })] : []));
+    $('#btn-rs-go').querySelector('.t').textContent = picks.length === 1 ? 'Ya, pulihkan' : `Ya, pulihkan ${picks.length} produk`;
+    drs.showModal();
+  }
+  $('#btn-rs-cancel').addEventListener('click', () => drs.close());
+  drs.addEventListener('click', e => { if (e.target === drs) drs.close(); });
+  $('#form-restore').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#btn-rs-go'); busy(btn, true);
+    try {
+      const r = await store.restoreTrash(restoreIds, user);
+      restoreIds.forEach(id => S.trashSel.delete(id));
+      drs.close();
+      const n = r.added + r.overwritten;
+      toast(`${n} produk dipulihkan` + (r.overwritten ? ` (${r.overwritten} menimpa data lama)` : '') + '.', 'ok', { label: 'Lihat daftar', fn: () => setTab('satuan') });
+      if (r.impDropped || r.nipDropped) toast(`${Math.max(r.impDropped, r.nipDropped)} produk kehilangan nomor IMP/NIP karena nomornya sudah dipakai produk lain. Atur lewat tombol ubah.`, 'warn');
+    } catch (err) { drs.close(); toast(err.message || 'Gagal memulihkan.', 'bad'); }
+    busy(btn, false);
+  });
 
   /* ---------- warna / varian baru ---------- */
   const dopt = $('#dlg-opt'), fo = $('#form-opt'); let optType = 'color';
