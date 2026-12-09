@@ -85,4 +85,5 @@ Android Chrome: tombol **Pasang** / menu ⋮ → Instal aplikasi. iPhone Safari:
 ## Revisi 13 — Kolom Varian di export
 
 - Excel dan PDF kini punya kolom **Varian** setelah *Nama Produk* dan sebelum *HPP* (semua pilihan export). Isinya nama varian dari kode di SKU (mis. Dasar Black, Dasar Silver, atau varian buatan sendiri); produk tanpa varian dikosongkan (PDF: `-`).
+- Ditambah kolom **Warna** setelah Varian (nama warna dari data produk/SKU). Urutan: Nama Produk, Varian, Warna, HPP.
 - Cache service worker `os-v16`.
