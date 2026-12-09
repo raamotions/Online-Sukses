@@ -81,3 +81,8 @@ Android Chrome: tombol **Pasang** / menu ⋮ → Instal aplikasi. iPhone Safari:
 - Menu baru **Riwayat** (semua admin): produk yang dihapus disimpan di sini. Centang satu atau banyak (atau **Pilih semua**), lalu **Pulihkan terpilih** / **Pulihkan semua** / tombol **Pulihkan** per baris. Ada pop-up konfirmasi; data yang masih ada di daftar akan **tertimpa**, yang sudah tidak ada akan **dimasukkan kembali**. Bila IMP/NIP yang dipulihkan sudah dipakai produk lain, nomor itu dikosongkan (diberi tahu).
 - Hanya penghapusan **setelah revisi ini** yang tercatat di Riwayat.
 - **Firebase: tambahkan aturan `trash`** (PANDUAN-FIREBASE.md) lalu Publish. Cache `os-v13`, link `?v=13`.
+
+## Revisi 13 — Kolom Varian di export
+
+- Excel dan PDF kini punya kolom **Varian** setelah *Nama Produk* dan sebelum *HPP* (semua pilihan export). Isinya nama varian dari kode di SKU (mis. Dasar Black, Dasar Silver, atau varian buatan sendiri); produk tanpa varian dikosongkan (PDF: `-`).
+- Cache service worker `os-v16`.

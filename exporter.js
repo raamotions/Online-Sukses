@@ -25,9 +25,17 @@
   const modeOf = m => (m && MODES[m.cols]) ? m.cols : 'both';
   const modeName = m => MODES[modeOf(m)].name;
   const modeText = m => MODES[modeOf(m)].text;
-  const colKeys = m => ['no'].concat(MODES[modeOf(m)].k, ['name', 'hpp', 'disc', 'net']);
+  const colKeys = m => ['no'].concat(MODES[modeOf(m)].k, ['name', 'var', 'hpp', 'disc', 'net']);
   const nipText = it => it.nip == null || it.nip === '' ? '' : 'NIP/' + String(it.nip).replace(/\D/g, '').padStart(4, '0');
-  const HDR = { no: 'No', imp: 'IMP', nip: 'NIP', sku: 'SKU', name: 'Nama Produk', hpp: 'HPP', disc: 'Persenan HPP', net: 'HPP - Persenan' };
+  /* Data varian: nama varian dari kode BB di SKU (sama seperti form Ubah); 00 = tanpa varian -> kosong */
+  const varText = it => {
+    const E = root.Engine; if (!E) return '';
+    const ps = E.parseSku ? E.parseSku(it.sku) : null, code = (ps && ps.base) || it.variant || '00';
+    if (code === '00') return '';
+    const v = E.VARIANT_BY_CODE && E.VARIANT_BY_CODE[code];
+    return v ? v.name : code + ' (kode lama)';
+  };
+  const HDR = { no: 'No', imp: 'IMP', nip: 'NIP', sku: 'SKU', name: 'Nama Produk', var: 'Varian', hpp: 'HPP', disc: 'Persenan HPP', net: 'HPP - Persenan' };
   const kindText = m => m && m.kind === 'gabungan' ? 'Produk Gabungan' : 'Produk Satuan';
   const fileName = (m, ext) => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `ONLINE-SUKSES-${m && m.kind === 'gabungan' ? 'GABUNGAN-' : ''}${modeName(m)}-${p(d.getDate())}${p(d.getMonth() + 1)}${d.getFullYear()}.${ext}`; };
 
@@ -62,7 +70,7 @@
   /* ------------------------------ XLSX ------------------------------ */
   function buildXlsx(items, meta) {
     const K = colKeys(meta), cols = K.map(k => HDR[k]);
-    const WID = { no: 6, imp: 13, nip: 13, sku: 34, name: 62, hpp: 14, disc: 15, net: 18 };
+    const WID = { no: 6, imp: 13, nip: 13, sku: 34, name: 62, var: 20, hpp: 14, disc: 15, net: 18 };
     const L = k => String.fromCharCode(65 + K.indexOf(k)), LAST = L('net');
     const colL = i => String.fromCharCode(65 + i);
     const cell = (r, c, v, s, kind) => {
@@ -84,6 +92,7 @@
         if (k === 'nip') return cell(r, c, nipText(it), TX);
         if (k === 'sku') return cell(r, c, it.sku, TX);
         if (k === 'name') return cell(r, c, it.name, TX);
+        if (k === 'var') return cell(r, c, varText(it), TX);
         if (k === 'hpp') return cell(r, c, it.hpp, NM, 'n');
         if (k === 'disc') return cell(r, c, discOf(it), PC, 'n');
         return it.hpp == null ? cell(r, c, '', TX)
@@ -155,14 +164,14 @@
 
   function buildPdf(items, meta) {
     const PW = 842, PH = 595, M = 30, K = colKeys(meta);
-    const W = { no: 30, imp: 64, nip: 64, sku: 172, hpp: 68, disc: 84, net: 92 }, AL = { no: 'c', imp: 'l', nip: 'l', sku: 'l', name: 'l', hpp: 'r', disc: 'r', net: 'r' };
+    const W = { no: 30, imp: 64, nip: 64, sku: 172, var: 76, hpp: 68, disc: 84, net: 92 }, AL = { no: 'c', imp: 'l', nip: 'l', sku: 'l', name: 'l', var: 'l', hpp: 'r', disc: 'r', net: 'r' };
     const fixed = K.reduce((t, k) => t + (W[k] || 0), 0);
     W.name = 782 - fixed;
     const cols = K.map(k => ({ h: HDR[k], w: W[k], a: AL[k] }));
     const tableW = cols.reduce((s, c) => s + c.w, 0), x0 = (PW - tableW) / 2;
     const FS = 8, LH = 10.5, PAD = 4, HEAD_H = 20, FOOT = 34;
     const rows = items.map((it, i) => {
-      const cv = { no: String(i + 1), imp: impText(it) || '-', nip: nipText(it) || '-', sku: it.sku || '-', name: it.name, hpp: it.hpp == null ? '-' : it.hpp.toLocaleString('id-ID'), disc: discOf(it) + '%', net: it.hpp == null ? '-' : net(it).toLocaleString('id-ID') };
+      const cv = { no: String(i + 1), imp: impText(it) || '-', nip: nipText(it) || '-', sku: it.sku || '-', name: it.name, var: varText(it) || '-', hpp: it.hpp == null ? '-' : it.hpp.toLocaleString('id-ID'), disc: discOf(it) + '%', net: it.hpp == null ? '-' : net(it).toLocaleString('id-ID') };
       const cells = K.map(k => cv[k]);
       const lines = cells.map((c, k) => wrap(c, cols[k].w - PAD * 2, FS, false));
       return { lines, h: Math.max(...lines.map(l => l.length)) * LH + PAD * 2 - 2 };
