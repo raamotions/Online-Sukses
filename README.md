@@ -87,3 +87,9 @@ Android Chrome: tombol **Pasang** / menu ⋮ → Instal aplikasi. iPhone Safari:
 - Excel dan PDF kini punya kolom **Varian** setelah *Nama Produk* dan sebelum *HPP* (semua pilihan export). Isinya nama varian dari kode di SKU (mis. Dasar Black, Dasar Silver, atau varian buatan sendiri); produk tanpa varian dikosongkan (PDF: `-`).
 - Ditambah kolom **Warna** setelah Varian (nama warna dari data produk/SKU). Urutan: Nama Produk, Varian, Warna, HPP.
 - Cache service worker `os-v16`.
+
+## Revisi 14 — Cari di Satuan & Gabungan sekaligus
+
+- Saat kolom cari diisi, hasil diambil dari **Produk Satuan dan Produk Gabungan** (filter label/IMP/NIP ikut berlaku). Hasil dari daftar yang tidak sedang dibuka diberi lencana abu-abu "Satuan"/"Gabungan" di samping nama, dan ditaruh setelah hasil daftar yang sedang dibuka.
+- Tombol Unduh tetap hanya mengunduh produk dari daftar yang sedang dibuka.
+- Cache service worker `os-v17`.

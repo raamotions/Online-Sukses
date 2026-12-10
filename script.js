@@ -475,14 +475,15 @@
       default: return (i.name + ' ' + (i.sku || '') + ' ' + (i.imp != null ? 'imp/' + i.imp : '') + ' ' + nl);
     }
   }
-  function filtered() {
+  /* ada kata dicari -> cari di Satuan DAN Gabungan sekaligus (cross=false: hanya daftar yang sedang dibuka, dipakai untuk unduh) */
+  function filtered(cross = true) {
     const toks = S.q.toLowerCase().split(/\s+/).filter(Boolean);
-    let base = kindItems();
+    let base = cross && toks.length ? items.slice() : kindItems();
     if (S.tags.size) base = base.filter(i => (S.tags.has('gold') && newTier(i) === 'gold') || (S.tags.has('blue') && newTier(i) === 'blue') || (S.tags.has('nip') && nipNew(i)));
     if (S.miss.has('imp')) base = base.filter(i => E.impNumber(i.imp) == null);
     if (S.miss.has('nip')) base = base.filter(i => Nip.nipNumber(i.nip) == null);
     if (toks.length) base = base.filter(i => { const hay = hayOf(i).toLowerCase(); return toks.every(t => hay.includes(t)); });
-    return base.map((it, k) => [it, k]).sort((a, b) => (rankOf(a[0]) - rankOf(b[0])) || (a[1] - b[1])).map(x => x[0]);
+    return base.map((it, k) => [it, k]).sort((a, b) => (rankOf(a[0]) - rankOf(b[0])) || ((kindOf(a[0]) === S.listKind ? 0 : 1) - (kindOf(b[0]) === S.listKind ? 0 : 1)) || (a[1] - b[1])).map(x => x[0]);
   }
   const SCOPE_HINT = { all: 'Cari nama, SKU, IMP, atau NIP…', name: 'Cari nama produk…', imp: 'Cari nomor IMP…', nip: 'Cari nomor NIP…', sku: 'Cari SKU…' };
   function paintFilters() {
@@ -505,14 +506,15 @@
     const showSeed = items.length === 0 && S.listKind === 'satuan' && !storeError;
     $('#list-title').textContent = KIND_NAME[S.listKind];
     $('#empty-data').hidden = !showSeed;
-    $('#empty-kind').hidden = !(base.length === 0 && !showSeed && !storeError);
+    $('#empty-kind').hidden = !(base.length === 0 && !showSeed && !storeError && !S.q);
     $('#empty-kind-t').textContent = `Belum ada ${KIND_NAME[S.listKind].toLowerCase()}`;
     $('#seed-n').textContent = (window.SEED_ITEMS || []).length;
-    $('#list').hidden = base.length === 0;
-    $('#exp-label').textContent = (S.q || filterOn()) ? `${list.length} hasil pencarian` : `${base.length} produk`;
-    $('#btn-export').disabled = list.length === 0;
+    $('#list').hidden = base.length === 0 && !S.q;
+    const nExp = list.filter(i => kindOf(i) === S.listKind).length, nOther = list.length - nExp;
+    $('#exp-label').textContent = (S.q || filterOn()) ? `${list.length} hasil pencarian` + (nOther ? ` (${nOther} dari ${S.listKind === 'satuan' ? 'Gabungan' : 'Satuan'})` : '') : `${base.length} produk`;
+    $('#btn-export').disabled = nExp === 0;
     wrap.replaceChildren();
-    if (!base.length) { $('#more').hidden = true; return; }
+    if (!base.length && !list.length) { $('#more').hidden = true; return; }
     if (!list.length) { wrap.append(el('div', { class: 'nores', text: 'Tidak ada produk yang cocok.' })); $('#more').hidden = true; return; }
 
     const show = list.slice(0, S.limit);
@@ -528,7 +530,7 @@
         el('td', { class: 'imp' }, E.impLabel(it.imp) ? el('span', { class: 'impchip', text: E.impLabel(it.imp) }) : el('span', { class: 'dim', text: 'IMP/-' })),
         el('td', { class: 'nip' }, Nip.nipLabel(it.nip) ? el('span', { class: 'impchip nipchip', text: Nip.nipLabel(it.nip) }) : el('span', { class: 'dim', text: 'NIP/-' })),
         el('td', { class: 'sku', title: 'Ketuk untuk menyalin', 'data-copy': it.sku || '' }, it.sku || el('span', { class: 'empty-sku', text: '— belum ada SKU' })),
-        el('td', { class: 'nm' }, el('div', { class: 'nmrow' }, th, el('span', { class: 'nmt' }, it.name, newTag(it), nipTag(it)))),
+        el('td', { class: 'nm' }, el('div', { class: 'nmrow' }, th, el('span', { class: 'nmt' }, it.name, kindOf(it) !== S.listKind ? el('span', { class: 'kindtag', title: 'Ada di menu ' + KIND_NAME[kindOf(it)] }, KIND_NAME[kindOf(it)].replace('Produk ', '')) : null, newTag(it), nipTag(it)))),
         el('td', { class: 'r h', 'data-l': 'HPP', text: it.hpp == null ? '—' : fmt(it.hpp) }),
         el('td', { class: 'r p', 'data-l': 'Persenan' }, el('span', { class: 'pct', text: +d.toFixed(1) + '%' })),
         el('td', { class: 'r n', 'data-l': 'HPP - Persenan', text: n == null ? '—' : fmt(n) }),
@@ -586,7 +588,7 @@
   const MODE_TXT = { all: 'Semua (IMP - NIP - SKU)', both: 'IMP - SKU', imp: 'IMP saja', sku: 'SKU saja', nip: 'NIP saja', skunip: 'NIP - SKU', impnip: 'IMP - NIP' };
   const NEED = { all: [], both: [], imp: ['imp'], sku: ['sku'], nip: ['nip'], skunip: [], impnip: [] };
   function prepareExport(mode) {
-    const src = filtered();
+    const src = filtered(false);
     const hasImp = i => E.impNumber(i.imp) != null, hasSku = i => !!(i.sku || '').trim(), hasNip = i => Nip.nipNumber(i.nip) != null;
     const byImp = (a, b) => (E.impNumber(a.imp) ?? Infinity) - (E.impNumber(b.imp) ?? Infinity);
     const bySku = (a, b) => (a.sku || '').localeCompare(b.sku || '', 'id', { numeric: true });
